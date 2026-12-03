@@ -19,9 +19,11 @@ const authStore = useAuthStore();
 const { toast, trigger: showToast } = useToast();
 const route = useRoute();
 
-const isLoggedIn = computed(() => authStore.isLoggedIn);
+// auth state is read from the client-only session, so gate it until mounted to keep the first client render identical to the SSR HTML (no hydration mismatch)
+const mounted = ref(false);
+const isLoggedIn = computed(() => mounted.value && authStore.isLoggedIn);
 const displayName = computed(() => authStore.profile?.full_name || "کاربر مهمان");
-const isAdmin = computed(() => authStore.isAdmin);
+const isAdmin = computed(() => mounted.value && authStore.isAdmin);
 
 // DEV ONLY: quick identity switcher (rendered only when public.devLoginEnabled)
 const { enabled: devLoginEnabled, loginAs: devLoginAs } = useDevLogin();
@@ -51,7 +53,9 @@ const typesDialog = ref(false);
 const attributesDialog = ref(false);
 const logoutDialog = ref(false);
 const tab = ref<"details" | "variants">("details");
-const { isGlobalLoading } = useGlobalLoading();
+const { isGlobalLoading: globalLoadingState } = useGlobalLoading();
+// pages flip this state during SSR setup, after the layout was already rendered; gate it until mounted so hydration matches the server HTML
+const isGlobalLoading = computed(() => mounted.value && globalLoadingState.value);
 
 // فقط دسته‌هایی که واقعاً محصول قابل نمایش دارند
 const visibleTypes = computed(() => {
@@ -123,6 +127,7 @@ const handleScroll = () => {
 };
 
 onMounted(async () => {
+  mounted.value = true;
   window.addEventListener("scroll", handleScroll);
   cartStore.initializeCart();
 
@@ -427,9 +432,6 @@ onUnmounted(() => {
             </v-card-actions>
           </v-card>
         </v-dialog>
-      </ClientOnly>
-
-      <ClientOnly>
         <div v-if="devLoginEnabled" class="fixed bottom-4 right-4 z-[60]" data-testid="dev-switcher">
           <v-menu location="top">
             <template v-slot:activator="{ props }">
@@ -444,9 +446,6 @@ onUnmounted(() => {
             </v-list>
           </v-menu>
         </div>
-      </ClientOnly>
-
-      <ClientOnly>
         <v-dialog v-model="logoutDialog" max-width="400px" persistent>
           <v-card class="!rounded-xl !p-0">
             <v-card-title class="!text-lg font-bold !pt-5 !px-5">

@@ -54,7 +54,9 @@ useSeoMeta({
 });
 
 // دریافت مقالات در سمت سرور (یا کلاینت)
+// the handler must return a value, otherwise the payload counts as empty and the client refetches during hydration (mismatch)
 await useAsyncData("articles", async () => {
   await store.fetchPublicArticles();
+  return true;
 });
 </script>
