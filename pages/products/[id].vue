@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getEffectivePrice, getDiscountPercent } from "~/utils/pricing";
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useProductStore } from "~/stores/products";
@@ -317,26 +318,11 @@ const isValidDiscount = (v: any) => {
   return true;
 };
 
-const getDiscountPercent = (v: any) => {
-  const price = Number(v?.price);
-  const dp = v?.discounted_price == null ? null : Number(v.discounted_price);
-  if (!Number.isFinite(price) || price <= 0 || dp == null || !Number.isFinite(dp)) return 0;
-  const raw = Math.round(((price - dp) / price) * 100);
-  return clamp(raw, 0, 100);
-};
-
 const getDiscountAmount = (v: any) => {
   const price = Number(v?.price);
   const dp = v?.discounted_price == null ? null : Number(v.discounted_price);
   if (!Number.isFinite(price) || price <= 0 || dp == null || !Number.isFinite(dp)) return 0;
   return Math.max(0, price - dp);
-};
-
-const getEffectivePrice = (v: any) => {
-  const price = Number(v?.price);
-  const dp = v?.discounted_price == null ? null : Number(v.discounted_price);
-  if (isValidDiscount(v) && dp != null && Number.isFinite(dp)) return dp;
-  return Number.isFinite(price) ? price : 0;
 };
 
 // derive fixed/variable attribute names (same logic as categorizedAttributes but inline for initial pick)

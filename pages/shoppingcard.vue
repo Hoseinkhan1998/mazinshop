@@ -28,7 +28,8 @@ const formatNumber = (num: number) => {
   return num.toLocaleString("fa-IR");
 };
 
-const handleProceedToCheckout = () => {
+const handleProceedToCheckout = async () => {
+  await cartStore.revalidate({ force: true }); // قیمت و موجودی زنده را دوباره بررسی کن
   if (cartStore.totalItems === 0) return;
   if (authStore.isLoggedIn) {
     router.push("/userInfo");
@@ -109,7 +110,12 @@ const handleRemoveItem = (variantId: number) => {
 
               <div class="flex items-center gap-6">
                 <div class="flex flex-col items-end">
-                  <p class="text-lg font-black text-stone-800">{{ formatNumber(item.price) }} <span class="text-[10px] text-stone-500">تومان</span></p>
+                  <div v-if="item.unitPrice < item.price" class="flex items-center gap-2 mb-1">
+                    <span class="text-xs text-stone-400 line-through">{{ formatNumber(item.price) }}</span>
+                    <span class="bg-red-500 text-white rounded-full px-2 py-0.5 text-[10px] font-bold">{{ formatNumber(item.discountPercent) }}٪ تخفیف</span>
+                  </div>
+                  <p class="text-lg font-black text-stone-800">{{ formatNumber(item.unitPrice) }} <span class="text-[10px] text-stone-500">تومان</span></p>
+                  <p v-if="item.quantity > 1" class="text-[11px] text-stone-500 mt-0.5">جمع: {{ formatNumber(item.unitPrice * item.quantity) }} تومان</p>
                 </div>
               </div>
             </div>
@@ -124,7 +130,11 @@ const handleRemoveItem = (variantId: number) => {
           <div class="!space-y-4 mb-8">
             <div class="flex justify-between items-center text-stone-500">
               <span class="text-sm">قیمت کالاها ({{ formatNumber(cartStore.totalItems) }})</span>
-              <span class="font-bold">{{ formatNumber(cartStore.totalPrice) }} تومان</span>
+              <span class="font-bold">{{ formatNumber(cartStore.totalPrice + cartStore.totalSavings) }} تومان</span>
+            </div>
+            <div v-if="cartStore.totalSavings > 0" class="flex justify-between items-center text-red-500">
+              <span class="text-sm">سود شما از تخفیف</span>
+              <span class="font-bold">{{ formatNumber(cartStore.totalSavings) }} تومان</span>
             </div>
             <div class="flex justify-between items-center text-stone-500">
               <span class="text-sm">هزینه ارسال</span>

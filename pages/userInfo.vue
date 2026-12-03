@@ -130,6 +130,7 @@ const loadAddresses = async () => {
 
 onMounted(async () => {
   await cartStore.initializeCart(); // برای خلاصه فاکتور
+  await cartStore.revalidate({ force: true }); // قیمت/موجودی زنده قبل از پرداخت
   if (!authStore.profile) {
     await authStore.fetchUser();
   }
@@ -558,9 +559,25 @@ const confirmAndPay = () => {
           <h2 class="text-xl font-black text-stone-800 mb-6 pb-4 border-b border-dashed border-stone-200">فاکتور پرداخت</h2>
 
           <div class="!space-y-4 mb-8">
+            <div class="!space-y-2 pb-3 border-b border-stone-100">
+              <div v-for="item in cartStore.items" :key="item.variantId" class="flex justify-between items-start gap-2 text-xs text-stone-600">
+                <div class="min-w-0">
+                  <p class="font-bold truncate">{{ item.name }} × {{ formatNumber(item.quantity) }}</p>
+                  <p v-if="item.unitPrice < item.price" class="flex items-center gap-1 mt-0.5">
+                    <span class="line-through text-stone-400">{{ formatNumber(item.price) }}</span>
+                    <span class="bg-red-500 text-white rounded-full px-1.5 text-[10px] font-bold">{{ formatNumber(item.discountPercent) }}٪</span>
+                  </p>
+                </div>
+                <span class="font-bold whitespace-nowrap">{{ formatNumber(item.unitPrice * item.quantity) }} تومان</span>
+              </div>
+            </div>
             <div class="flex justify-between items-center text-stone-500">
               <span class="text-sm font-medium">قیمت کالاها ({{ formatNumber(cartStore.totalItems) }})</span>
-              <span class="font-bold text-stone-700">{{ formatNumber(cartStore.totalPrice) }} تومان</span>
+              <span class="font-bold text-stone-700">{{ formatNumber(cartStore.totalPrice + cartStore.totalSavings) }} تومان</span>
+            </div>
+            <div v-if="cartStore.totalSavings > 0" class="flex justify-between items-center text-red-500">
+              <span class="text-sm font-medium">سود شما از تخفیف</span>
+              <span class="font-bold">{{ formatNumber(cartStore.totalSavings) }} تومان</span>
             </div>
 
             <div class="flex justify-between items-center text-stone-500">
