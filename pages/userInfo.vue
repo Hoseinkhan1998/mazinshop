@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizeIranMobile, mobileRule, optionalMobileRule } from "~/utils/phone";
 import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import axios from "axios";
@@ -77,15 +78,17 @@ const canSubmit = computed(() => {
 
   if (notSelfRecipient.value) {
     // گیرنده کس دیگری است
-    return f.recipient_name.trim() && f.phone.trim();
+    return f.recipient_name.trim() && !!normalizeIranMobile(f.phone);
   } else {
     // گیرنده خود کاربر است
-    return personal.value.full_name.trim() && personal.value.phone.trim();
+    return personal.value.full_name.trim() && (needsContactPhone.value ? !!normalizeIranMobile(f.phone) : true);
   }
 });
 
 const selectedAddress = computed(() => addresses.value.find((a) => a.id === selectedAddressId.value) || null);
-const phoneRules = [(v: string) => !!v || "شماره موبایل الزامی است", (v: string) => v.length === 11 || "شماره موبایل باید 11 رقم باشد"];
+const phoneRules = [mobileRule];
+// the recipient phone is typed in the address form when the recipient is someone else, or when the profile has no (valid) phone
+const needsContactPhone = computed(() => notSelfRecipient.value || !normalizeIranMobile(personal.value.phone));
 
 const postalCodeRules = [(v: string) => !!v || "کد پستی الزامی است", (v: string) => v.length === 10 || "کد پستی باید 10 رقم باشد"];
 
@@ -164,15 +167,14 @@ const saveAddress = async () => {
 
     // تعیین گیرنده نهایی
     const finalRecipientName = notSelfRecipient.value ? form.value.recipient_name.trim() : personal.value.full_name.trim();
-    const finalRecipientPhone = notSelfRecipient.value ? form.value.phone.trim() : personal.value.phone.trim();
+    const finalRecipientPhone = normalizeIranMobile(needsContactPhone.value ? form.value.phone : personal.value.phone) || "";
 
-    if (!finalRecipientName || !finalRecipientPhone) {
-      showToast("نام و شماره موبایل گیرنده الزامی است.", "error");
+    if (!finalRecipientName) {
+      showToast("نام گیرنده الزامی است.", "error");
       return;
     }
-
-    if (finalRecipientPhone.length !== 11) {
-      showToast("شماره موبایل گیرنده باید 11 رقم باشد", "error");
+    if (!finalRecipientPhone) {
+      showToast("شماره موبایل گیرنده نامعتبر است (مثال: 09123456789).", "error");
       return;
     }
 
@@ -525,17 +527,17 @@ const confirmAndPay = () => {
             <div v-if="notSelfRecipient" class="col-span-12 md:col-span-6">
               <v-text-field v-model="form.recipient_name" label="نام و نام خانوادگی گیرنده *" variant="outlined" density="compact" hide-details required />
             </div>
-            <div v-if="notSelfRecipient" class="col-span-12 md:col-span-6">
+            <div v-if="needsContactPhone" class="col-span-12 md:col-span-6">
               <v-text-field
                 v-model="form.phone"
-                label="شماره موبایل گیرنده *"
-                type="number"
+                :label="notSelfRecipient ? 'شماره موبایل گیرنده *' : 'شماره موبایل برای تماس *'"
+                type="tel"
+                inputmode="numeric"
                 variant="outlined"
                 density="compact"
                 :rules="phoneRules"
-                hide-spin-buttons
-                hide-details
-                :maxlength="11"
+                validate-on="blur"
+                placeholder="09123456789"
                 required />
             </div>
 

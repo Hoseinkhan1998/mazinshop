@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizeIranMobile, mobileRule, optionalMobileRule } from "~/utils/phone";
 import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import axios from "axios";
@@ -81,14 +82,16 @@ const canSubmit = computed(() => {
 
   if (notSelfRecipient.value) {
     // گیرنده کس دیگری است → این دو باید پر شوند
-    return f.recipient_name.trim() && f.phone.trim();
+    return f.recipient_name.trim() && !!normalizeIranMobile(f.phone);
   } else {
     // گیرنده خود کاربر است → باید اطلاعات فردی کامل باشد
-    return personal.value.full_name.trim() && personal.value.phone.trim();
+    return personal.value.full_name.trim() && (needsContactPhone.value ? !!normalizeIranMobile(f.phone) : true);
   }
 });
 
-const phoneRules = [(v: string) => !!v || "شماره موبایل الزامی است", (v: string) => v.length === 11 || "شماره موبایل باید 11 رقم باشد"];
+const phoneRules = [mobileRule];
+// the recipient phone is typed in the address form when the recipient is someone else, or when the profile has no (valid) phone
+const needsContactPhone = computed(() => notSelfRecipient.value || !normalizeIranMobile(personal.value.phone));
 
 const postalCodeRules = [(v: string) => !!v || "کد پستی الزامی است", (v: string) => v.length === 10 || "کد پستی باید 10 رقم باشد"];
 
@@ -190,9 +193,17 @@ const savePersonalInfo = async () => {
     } = await $supabase.auth.getSession();
     if (!session?.user) throw new Error("User not authenticated");
 
-    const { error } = await $supabase.from("profiles").update({ full_name: personalFullName.value.trim() }).eq("id", session.user.id);
+    const phoneNorm = normalizeIranMobile(personalPhone.value);
+    if (personalPhone.value.trim() && !phoneNorm) {
+      showToast("شماره موبایل نامعتبر است (مثال: 09123456789).", "error");
+      return;
+    }
+
+    const { error } = await $supabase.from("profiles").update({ full_name: personalFullName.value.trim(), phone_number: phoneNorm }).eq("id", session.user.id);
 
     if (error) throw error;
+    personalPhone.value = phoneNorm || "";
+    personal.value.phone = phoneNorm || "";
 
     // استور auth را به‌روز می‌کنیم تا هدر هم آپدیت شود
     await authStore.fetchUser();
@@ -225,15 +236,14 @@ const saveAddress = async () => {
     // تعیین گیرنده نهایی بر اساس toggle
     const finalRecipientName = notSelfRecipient.value ? form.value.recipient_name.trim() : personal.value.full_name.trim();
 
-    const finalRecipientPhone = notSelfRecipient.value ? form.value.phone.trim() : personal.value.phone.trim();
+    const finalRecipientPhone = normalizeIranMobile(needsContactPhone.value ? form.value.phone : personal.value.phone) || "";
 
-    if (!finalRecipientName || !finalRecipientPhone) {
-      showToast("نام و شماره موبایل گیرنده الزامی است.", "error");
+    if (!finalRecipientName) {
+      showToast("نام گیرنده الزامی است.", "error");
       return;
     }
-
-    if (finalRecipientPhone.length !== 11) {
-      showToast("شماره موبایل گیرنده باید 11 رقم باشد", "error");
+    if (!finalRecipientPhone) {
+      showToast("شماره موبایل گیرنده نامعتبر است (مثال: 09123456789).", "error");
       return;
     }
 
@@ -534,7 +544,7 @@ const deleteAddress = async () => {
             :error="!!personalNameError"
             :error-messages="personalNameError" />
 
-          <v-text-field class="col-span-5" v-model="personalPhone" label="شماره موبایل" type="tel" rounded="lg" variant="outlined" density="compact" disabled />
+          <v-text-field class="col-span-5" v-model="personalPhone" label="شماره موبایل (اختیاری)" type="tel" inputmode="numeric" placeholder="09123456789" :rules="[optionalMobileRule]" validate-on="blur" rounded="lg" variant="outlined" density="compact" />
           <v-btn color="primary" class="rounded-lg col-span-2 !-mt-6 mybg hov" :disabled="!personalFullName.trim().length" :loading="savingPersonal" @click="savePersonalInfo">
             ذخیره تغییرات
           </v-btn>
@@ -632,18 +642,18 @@ const deleteAddress = async () => {
             <div v-if="notSelfRecipient" class="col-span-12 md:col-span-6">
               <v-text-field rounded="lg" v-model="form.recipient_name" label="نام و نام خانوادگی گیرنده *" variant="outlined" density="compact" hide-details required />
             </div>
-            <div v-if="notSelfRecipient" class="col-span-12 md:col-span-6">
+            <div v-if="needsContactPhone" class="col-span-12 md:col-span-6">
               <v-text-field
                 rounded="lg"
                 v-model="form.phone"
-                label="شماره موبایل گیرنده *"
-                type="number"
+                :label="notSelfRecipient ? 'شماره موبایل گیرنده *' : 'شماره موبایل برای تماس *'"
+                type="tel"
+                inputmode="numeric"
                 variant="outlined"
                 density="compact"
                 :rules="phoneRules"
-                hide-spin-buttons
-                hide-details
-                :maxlength="11"
+                validate-on="blur"
+                placeholder="09123456789"
                 required />
             </div>
 
