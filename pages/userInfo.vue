@@ -567,7 +567,7 @@ const confirmAndPay = () => {
                   <p class="font-bold truncate">{{ item.name }} × {{ formatNumber(item.quantity) }}</p>
                   <p v-if="item.unitPrice < item.price" class="flex items-center gap-1 mt-0.5">
                     <span class="line-through text-stone-400">{{ formatNumber(item.price) }}</span>
-                    <span class="bg-red-500 text-white rounded-full px-1.5 text-[10px] font-bold">{{ formatNumber(item.discountPercent) }}٪</span>
+                    <span class="bg-red-500 text-white rounded-full px-2 py-0.5 text-[10px] leading-none whitespace-nowrap font-bold">{{ formatNumber(item.discountPercent) }}٪</span>
                   </p>
                 </div>
                 <span class="font-bold whitespace-nowrap">{{ formatNumber(item.unitPrice * item.quantity) }} تومان</span>
@@ -606,9 +606,9 @@ const confirmAndPay = () => {
 
           <v-tooltip :disabled="!!selectedAddressId" location="top" text="هنوز هیچ آدرسی انتخاب نشده است">
             <template v-slot:activator="{ props }">
-              <div v-bind="props" class="flex justify-center items-center px-10">
+              <div v-bind="props" class="flex justify-center items-center px-2 sm:px-10">
                 <button
-                  class="!rounded-2xl !text-lg !font-bold mybg hov w-full py-2 elevation-0 transition-all duration-300"
+                  class="!rounded-2xl !text-base sm:!text-lg !font-bold mybg hov w-full py-3 sm:py-2 elevation-0 transition-all duration-300"
                   :class="!selectedAddressId || cartStore.totalItems === 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer opacity-100'"
                   :disabled="!selectedAddressId || cartStore.totalItems === 0"
                   @click="confirmAndPay">

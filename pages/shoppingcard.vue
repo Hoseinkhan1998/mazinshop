@@ -67,27 +67,27 @@ const handleRemoveItem = (variantId: number) => {
     <p class="text-xl font-bold text-stone-400 mb-6">سبد خرید شما فعلاً خالی است!</p>
     <v-btn to="/products" color="primary" height="48" class="!rounded-xl !px-10 font-bold mybg hov"> شروع خرید از MazinShop </v-btn>
   </div>
-  <div v-else class="mx-auto px-4 lg:px-8">
+  <div v-else class="mx-auto px-4 lg:px-8 pb-28 lg:pb-0">
     <div class="flex items-center gap-4 mb-8">
       <h1 class="text-3xl font-black text-stone-800">سبد خرید</h1>
       <v-chip v-if="cartStore.totalItems > 0" color="primary" size="small" variant="flat"> {{ formatNumber(cartStore.totalItems) }} کالا </v-chip>
     </div>
 
-    <div class="grid grid-cols-12 gap-8 items-start">
+    <div class="grid grid-cols-12 gap-y-6 lg:gap-8 items-start">
       <!-- سبد خرید -->
-      <div class="col-span-12 lg:col-span-8 !space-y-4">
+      <div class="col-span-12 lg:col-span-8 min-w-0 !space-y-4">
         <div
           v-for="item in cartStore.items"
           :key="item.variantId"
-          class="group bg-white rounded-xl border border-stone-100 p-4 transition-all duration-300 hover:shadow-xl hover:shadow-stone-100 grid grid-cols-12 gap-6 items-center">
-          <div class="w-32 h-32 flex-shrink-0 bg-stone-50 rounded-xl overflow-hidden border border-stone-50 p-2 col-span-2">
+          class="group bg-white rounded-xl border border-stone-100 p-3 sm:p-4 transition-all duration-300 hover:shadow-xl hover:shadow-stone-100 grid grid-cols-12 gap-3 sm:gap-6 items-center">
+          <div class="w-20 h-20 sm:w-32 sm:h-32 flex-shrink-0 bg-stone-50 rounded-xl overflow-hidden border border-stone-50 p-1 sm:p-2 col-span-3 sm:col-span-2">
             <img :src="item.image" :alt="item.name" class="w-full h-full object-contain mix-blend-multiply" />
           </div>
 
-          <div class="col-span-10">
-            <div class="grid grid-cols-12">
-              <h2 class="text-lg font-semibold col-span-11 text-stone-800 mb-2 truncate">{{ item.name }}</h2>
-              <v-btn icon variant="tonal" color="red-lighten-4" size="40" class="!rounded-xl col-span-1" @click="handleRemoveItem(item.variantId)">
+          <div class="col-span-9 sm:col-span-10 min-w-0">
+            <div class="flex items-start justify-between gap-2">
+              <h2 class="text-base sm:text-lg font-semibold flex-1 min-w-0 text-start text-stone-800 mb-2 truncate">{{ item.name }}</h2>
+              <v-btn icon variant="tonal" color="red-lighten-4" size="40" class="!rounded-xl flex-shrink-0" @click="handleRemoveItem(item.variantId)">
                 <v-icon size="20" color="red">mdi-trash-can-outline</v-icon>
                 <v-tooltip activator="parent" location="top">حذف کالا</v-tooltip>
               </v-btn>
@@ -97,7 +97,7 @@ const handleRemoveItem = (variantId: number) => {
               <span class="text-xs text-stone-500 font-medium">{{ item.variantName }}</span>
             </div>
 
-            <div class="flex pe-5 items-center justify-between gap-4">
+            <div class="flex flex-wrap sm:pe-5 items-center justify-between gap-3 sm:gap-4">
               <div class="flex items-center bg-stone-50 rounded-xl border border-stone-100 p-1">
                 <v-btn icon variant="text" size="32" color="primary" @click="handleUpdateQuantity(item.variantId, item.quantity + 1)" :disabled="item.quantity >= item.stock">
                   <v-icon size="18">mdi-plus</v-icon>
@@ -123,7 +123,7 @@ const handleRemoveItem = (variantId: number) => {
         </div>
       </div>
       <!-- خلاصه سفارش -->
-      <div class="col-span-12 lg:col-span-4 sticky top-28">
+      <div class="col-span-12 lg:col-span-4 min-w-0 lg:sticky lg:top-28">
         <div class="bg-stone-50 rounded-3xl border border-stone-100 !p-6 shadow-sm">
           <h2 class="text-xl font-bold text-stone-800 mb-6 pb-4 border-b border-dashed border-stone-200">خلاصه سفارش</h2>
 
@@ -148,8 +148,8 @@ const handleRemoveItem = (variantId: number) => {
               </div>
             </div>
           </div>
-          <div class="flex justify-center items-center px-10">
-            <button class="!rounded-2xl !text-lg  w-full py-2 flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">
+          <div class="flex justify-center items-center px-2 sm:px-10">
+            <button class="!rounded-2xl !text-base sm:!text-lg w-full py-3 sm:py-2 flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">
               ادامه فرآیند خرید
               <v-icon end class="ms-2">mdi-chevron-left</v-icon>
             </button>
@@ -160,6 +160,14 @@ const handleRemoveItem = (variantId: number) => {
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-stone-200 px-4 py-3 flex items-center justify-between gap-4" data-testid="mobile-checkout-bar">
+      <div>
+        <p class="text-[10px] text-stone-500 font-bold">جمع کل</p>
+        <p class="text-lg font-black text-primary leading-tight">{{ formatNumber(cartStore.totalPrice) }} <span class="text-[10px] text-stone-500">تومان</span></p>
+      </div>
+      <button class="!rounded-2xl px-6 min-h-[44px] flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">ادامه خرید</button>
     </div>
 
     <v-dialog v-model="showLoginPrompt" max-width="450">

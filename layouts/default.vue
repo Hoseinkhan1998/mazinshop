@@ -148,23 +148,23 @@ onUnmounted(() => {
   <v-app>
     <div class="relative min-h-screen flex flex-col">
       <header v-if="route.path !== '/login' && route.path !== '/information'" class="fixed w-full top-0 z-50 bg-stone-300/80 backdrop-blur-2xl transition-transform duration-300">
-        <nav class="container mx-auto px-10 py-4">
+        <nav class="container mx-auto px-4 sm:px-10 py-3 sm:py-4">
           <div class="grid grid-cols-12 items-center">
-            <div class="col-span-9 grid grid-cols-12 items-center">
-              <NuxtLink to="/" class="text-xl col-span-2 font-bold text-gray-800">
+            <div class="col-span-7 sm:col-span-9 grid grid-cols-12 items-center">
+              <NuxtLink to="/" class="text-xl col-span-4 sm:col-span-2 font-bold text-gray-800">
                 <img src="/images/logo.png" class="h-14 w-20" alt="" />
               </NuxtLink>
-              <div class="ms-5 col-span-6 flex items-center gap-10">
+              <div class="ms-2 sm:ms-5 col-span-8 sm:col-span-6 flex items-center gap-10">
                 <HeaderSearch />
               </div>
             </div>
             <!-- name & shoppingcard -->
-            <div class="flex items-center gap-3 col-span-3 justify-end">
+            <div class="flex items-center gap-2 sm:gap-3 col-span-5 sm:col-span-3 justify-end">
               <ClientOnly v-if="isLoggedIn">
                 <div class="dropdown dropdown-bottom">
-                  <div tabindex="0" role="button" class="flex items-center m-1 gap-2 py-1 border-2 border-neutral-400 border-solid rounded-lg px-4 hov mybg">
+                  <div tabindex="0" role="button" class="flex items-center m-1 gap-2 py-1 border-2 border-neutral-400 border-solid rounded-lg px-2 sm:px-4 hov mybg">
                     <v-icon class="text-white !text-2xl">mdi-account-circle</v-icon>
-                    <p class="truncate max-w-40">{{ displayName }}</p>
+                    <p class="hidden sm:block truncate sm:max-w-40">{{ displayName }}</p>
                   </div>
                   <ul tabindex="0" class="dropdown-content relative menu gap-3 bg-neutral-100 mt-3 rounded-box z-[1] w-48 !p-2 shadow-xl shadow-neutral-200">
                     <NuxtLink
@@ -221,7 +221,7 @@ onUnmounted(() => {
               <!-- ورود/خروج -->
               <ClientOnly>
                 <NuxtLink v-if="!isLoggedIn && devLoginEnabled" to="/login">
-                  <div class="bg-stone-600 !text-white rounded-lg hover:bg-stone-500 transition-all duration-150 px-4 py-2">ورود / ثبت نام</div>
+                  <div class="bg-stone-600 !text-white rounded-lg hover:bg-stone-500 transition-all duration-150 px-3 sm:px-4 py-2 text-sm sm:text-base whitespace-nowrap">ورود / ثبت نام</div>
                 </NuxtLink>
               </ClientOnly>
             </div>
@@ -430,7 +430,7 @@ onUnmounted(() => {
             </v-card-actions>
           </v-card>
         </v-dialog>
-        <div v-if="devLoginEnabled" class="fixed bottom-4 right-4 z-[60]" data-testid="dev-switcher">
+        <div v-if="devLoginEnabled" class="fixed right-4 z-[60]" :class="route.path === '/shoppingcard' ? 'bottom-24 lg:bottom-4' : 'bottom-4'" data-testid="dev-switcher">
           <v-menu location="top">
             <template v-slot:activator="{ props }">
               <v-btn v-bind="props" :loading="devSwitching" size="small" rounded="lg" color="amber-darken-2" variant="flat" prepend-icon="mdi-account-switch">
