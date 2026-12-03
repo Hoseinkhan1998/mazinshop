@@ -1,5 +1,6 @@
 import { getQuery, createError } from "h3";
 import { getAdminClient } from "~/server/utils/supabaseAdmin";
+import { getCardPrice } from "~/utils/pricing";
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -16,5 +17,14 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: "خطا در دریافت پربازدیدترین‌ها" });
   }
 
-  return { products: data || [] };
+  // the RPC returns only the lowest regular price; replace it with the shared effective card price
+  const rows = (data || []) as any[];
+  const ids = rows.map((r) => r.id);
+  const { data: variants } = ids.length ? await admin.from("product_variants").select("product_id,price,discounted_price,discount_percent,stock_quantity").in("product_id", ids) : { data: [] as any[] };
+
+  const products = rows.map((r) => {
+    const card = getCardPrice((variants || []).filter((v: any) => v.product_id === r.id));
+    return card ? { ...r, price: card.price, originalPrice: card.originalPrice, discountPercent: card.percent, outOfStock: card.outOfStock } : r;
+  });
+  return { products };
 });

@@ -30,3 +30,62 @@ export function getDiscountPercent(variant: PricedVariant): number {
   const price = toNum(variant.price);
   return Math.max(0, Math.min(100, Math.round((1 - getEffectivePrice(variant) / price) * 100)));
 }
+
+// ---------- Product-level (card) helpers ----------
+
+export interface CardVariant extends PricedVariant {
+  stock_quantity?: number | string | null;
+}
+
+export interface CardPrice {
+  /** effective (payable) price of the representative variant */
+  price: number;
+  /** regular price of the representative variant */
+  originalPrice: number;
+  percent: number;
+  isDiscounted: boolean;
+  /** true when no variant of the product is in stock */
+  outOfStock: boolean;
+}
+
+const inStock = (v: CardVariant) => Number(v.stock_quantity ?? 0) > 0;
+
+/**
+ * Price shown on product cards: the lowest effective price among in-stock variants
+ * (ties: the bigger discount wins). When nothing is in stock the same rule is applied
+ * to all variants and `outOfStock` is true. Returns null for a product without priced variants.
+ */
+export function getCardPrice(variants: CardVariant[] | null | undefined): CardPrice | null {
+  const valid = (variants || []).filter((v) => Number.isFinite(toNum(v.price)) && toNum(v.price) > 0);
+  if (!valid.length) return null;
+  const stocked = valid.filter(inStock);
+  const pool = stocked.length ? stocked : valid;
+  let best = pool[0];
+  for (const v of pool.slice(1)) {
+    const d = getEffectivePrice(v) - getEffectivePrice(best);
+    if (d < 0 || (d === 0 && getDiscountPercent(v) > getDiscountPercent(best))) best = v;
+  }
+  return {
+    price: getEffectivePrice(best),
+    originalPrice: Number(best.price),
+    percent: getDiscountPercent(best),
+    isDiscounted: hasDiscount(best),
+    outOfStock: stocked.length === 0,
+  };
+}
+
+/** Lowest effective price across all variants (used for price sorting); Infinity if none. */
+export function getMinEffectivePrice(variants: PricedVariant[] | null | undefined): number {
+  const prices = (variants || []).map(getEffectivePrice).filter((p) => p > 0);
+  return prices.length ? Math.min(...prices) : Number.POSITIVE_INFINITY;
+}
+
+/** True when at least one variant's effective price is within [min, max] (null = unbounded). */
+export function variantsInPriceRange(variants: PricedVariant[] | null | undefined, min: number | null, max: number | null): boolean {
+  const lo = min ?? 0;
+  const hi = max ?? Number.POSITIVE_INFINITY;
+  return (variants || []).some((v) => {
+    const p = getEffectivePrice(v);
+    return p > 0 && p >= lo && p <= hi;
+  });
+}

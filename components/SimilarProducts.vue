@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getCardPrice } from "~/utils/pricing";
 import { computed, onMounted } from "vue";
 import { useProductStore } from "~/stores/products";
 import type { Product } from "~/types/Product";
@@ -122,10 +123,9 @@ const formatNumber = (num: number | undefined | null) => (num != null ? num.toLo
 
 const getPriceLabel = (p: Product) => {
   if (!Array.isArray(p.product_variants) || p.product_variants.length === 0) return "ناموجود";
-  const prices = p.product_variants.map((v) => v.price).filter((x) => typeof x === "number");
-  if (!prices.length) return "ناموجود";
-  const min = Math.min(...prices);
-  return `${formatNumber(min)} تومان`;
+  const c = getCardPrice(p.product_variants);
+  if (!c || c.outOfStock) return "ناموجود";
+  return `${formatNumber(c.price)} تومان`;
 };
 
 onMounted(async () => {

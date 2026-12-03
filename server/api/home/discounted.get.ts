@@ -1,6 +1,7 @@
 // server/api/home/discounted.get.ts
 import { createError, getQuery } from "h3";
 import { getAdminClient } from "~/server/utils/supabaseAdmin";
+import { getEffectivePrice, getDiscountPercent, hasDiscount } from "~/utils/pricing";
 
 const LIMIT = 12;
 const PER_TYPE_N = 2;
@@ -51,14 +52,13 @@ function stockOf(r: DbRow): number {
   return s > 0 ? s : 0;
 }
 
+// same rule as the storefront (utils/pricing.ts): a discount is real only if discounted_price is > 0 and < price
 function discountOf(r: DbRow): number {
-  return Math.max(0, n(r.discount_percent));
+  return getDiscountPercent(r);
 }
 
 function diffOf(r: DbRow): number {
-  const p = n(r.price);
-  const d = n(r.discounted_price);
-  return Math.max(0, p - d);
+  return Math.max(0, n(r.price) - getEffectivePrice(r));
 }
 
 function timeOf(r: DbRow): number {
@@ -102,7 +102,7 @@ function toImage(product: DbRow["products"]): string {
 function toCard(r: DbRow): HomeDiscountCard {
   const product = r.products!;
   const oldPrice = n(r.price);
-  const newPrice = n(r.discounted_price);
+  const newPrice = getEffectivePrice(r);
   const percent = discountOf(r);
 
   return {
@@ -159,7 +159,7 @@ export default defineEventHandler(async (event) => {
   const rows = (data || []) as DbRow[];
 
   // فقط ردیف‌هایی که product دارند + موجودی > 0
-  const valid = rows.filter((r) => r.products && stockOf(r) > 0);
+  const valid = rows.filter((r) => r.products && stockOf(r) > 0 && hasDiscount(r));
 
   // -------------------------
   // 1) PINNED (اولویت اول)

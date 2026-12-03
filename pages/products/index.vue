@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getCardPrice } from "~/utils/pricing";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { Product } from "~/types/Product";
@@ -158,90 +159,16 @@ const getTypeName = (product: Product) => {
 };
 
 // ---------- Price helpers (card) ----------
-// ---------- Price helpers (card) ----------
-type VariantLike = {
-  id?: number;
-  price?: number | string;
-  discounted_price?: number | string | null;
-  discount_percent?: number | string | null;
-  stock_quantity?: number | null;
-  created_at?: string | null;
-};
-
-// فقط واریانت‌های دارای تخفیف واقعی
-const getDiscountedVariants = (product: Product): VariantLike[] => {
-  const variants = (product as any)?.product_variants;
-  if (!Array.isArray(variants) || variants.length === 0) return [];
-
-  return variants.filter((v: any) => {
-    const price = Number(v?.price);
-    const dp = v?.discounted_price != null ? Number(v.discounted_price) : NaN;
-    const percent = v?.discount_percent != null ? Number(v.discount_percent) : 0;
-
-    // تخفیف معتبر: درصد > 0 و قیمت جدید < قیمت قدیم
-    return Number.isFinite(price) && Number.isFinite(dp) && dp > 0 && dp < price && Number.isFinite(percent) && percent > 0;
-  });
-};
-
-// انتخاب "بهترین" واریانت تخفیف‌دار برای نمایش کارت:
-// 1) بیشترین درصد تخفیف
-// 2) بیشترین اختلاف قیمت (price - discounted_price)
-// 3) اگر برابر بود: جدیدتر (created_at) سپس موجودی بیشتر
-const pickBestDiscountVariant = (product: Product): VariantLike | null => {
-  const dvs = getDiscountedVariants(product);
-  if (!dvs.length) return null;
-
-  const sorted = [...dvs].sort((a: any, b: any) => {
-    const pa = Number(a.discount_percent || 0);
-    const pb = Number(b.discount_percent || 0);
-    if (pb !== pa) return pb - pa;
-
-    const da = Number(a.price) - Number(a.discounted_price);
-    const db = Number(b.price) - Number(b.discounted_price);
-    if (db !== da) return db - da;
-
-    const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
-    const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
-    if (tb !== ta) return tb - ta;
-
-    const sa = Number(a.stock_quantity ?? 0);
-    const sb = Number(b.stock_quantity ?? 0);
-    return sb - sa;
-  });
-
-  return sorted[0] || null;
-};
-
-const getMinBasePrice = (product: Product): number | null => {
-  const variants = (product as any)?.product_variants;
-  if (!Array.isArray(variants) || variants.length === 0) return null;
-
-  const prices = variants.map((v: any) => Number(v?.price)).filter((p: number) => Number.isFinite(p) && p > 0);
-  if (!prices.length) return null;
-
-  return Math.min(...prices);
-};
-
+// numbers come from the shared helper (utils/pricing.ts)
 const getCardPricing = (product: Product) => {
-  const bestDiscount = pickBestDiscountVariant(product);
-
-  if (bestDiscount) {
-    const oldPrice = Number(bestDiscount.price);
-    const newPrice = Number(bestDiscount.discounted_price);
-    const percent = Math.max(0, Math.min(100, Math.round(Number(bestDiscount.discount_percent || 0))));
-    return {
-      isDiscounted: true,
-      oldPrice,
-      newPrice,
-      percent,
-      showFire: percent >= 40,
-    };
-  }
-
-  const minPrice = getMinBasePrice(product);
+  const c = getCardPrice((product as any)?.product_variants);
   return {
-    isDiscounted: false,
-    minPrice: minPrice ?? null,
+    isDiscounted: !!c?.isDiscounted && !c.outOfStock,
+    oldPrice: c?.originalPrice ?? 0,
+    newPrice: c?.price ?? 0,
+    percent: c?.percent ?? 0,
+    showFire: (c?.percent ?? 0) >= 40 && !c?.outOfStock,
+    minPrice: c && !c.outOfStock ? c.price : null,
   };
 };
 

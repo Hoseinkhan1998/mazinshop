@@ -1,6 +1,7 @@
 // server/api/products.get.ts
 import { getQuery, createError } from "h3";
 import { getAdminClient } from "~/server/utils/supabaseAdmin";
+import { getMinEffectivePrice, variantsInPriceRange, getEffectivePrice } from "~/utils/pricing";
 
 type SortMode = "newest" | "priceAsc" | "priceDesc";
 
@@ -152,26 +153,14 @@ function generateProducts50(params: { allProducts: DbProduct[]; q: string; prima
   return { list, mixed, bucketById };
 }
 
+// price sorting / filtering / stats use the EFFECTIVE price (discounted_price when valid)
 function getMinPrice(p: DbProduct): number {
-  const vars = Array.isArray(p.product_variants) ? p.product_variants : [];
-  const prices = vars.map((v) => Number(v?.price)).filter((x) => Number.isFinite(x));
-  if (!prices.length) return Number.POSITIVE_INFINITY;
-  return Math.min(...prices);
+  return getMinEffectivePrice(Array.isArray(p.product_variants) ? p.product_variants : []);
 }
 
 function filterByPriceRange(products: DbProduct[], minP: number | null, maxP: number | null) {
   if (minP == null && maxP == null) return products;
-
-  const min = minP ?? 0;
-  const max = maxP ?? Number.POSITIVE_INFINITY;
-
-  return products.filter((p) => {
-    const vars = Array.isArray(p.product_variants) ? p.product_variants : [];
-    return vars.some((v) => {
-      const price = Number(v?.price);
-      return Number.isFinite(price) && price >= min && price <= max;
-    });
-  });
+  return products.filter((p) => variantsInPriceRange(Array.isArray(p.product_variants) ? p.product_variants : [], minP, maxP));
 }
 
 function calcStats(products: DbProduct[]) {
@@ -181,8 +170,8 @@ function calcStats(products: DbProduct[]) {
   for (const p of products) {
     const vars = Array.isArray(p.product_variants) ? p.product_variants : [];
     for (const v of vars) {
-      const price = Number(v?.price);
-      if (!Number.isFinite(price)) continue;
+      const price = getEffectivePrice(v);
+      if (!(price > 0)) continue;
       if (price < min) min = price;
       if (price > max) max = price;
     }
