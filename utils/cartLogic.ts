@@ -96,8 +96,10 @@ export function reconcileCart(items: CartItem[], live: LiveVariant[]): { items: 
   return { items: next, changes };
 }
 
-export function describeChanges(changes: CartChange[]): string {
-  return changes
-    .map((c) => (c.kind === "removed" ? `«${c.name}» ناموجود شد و از سبد حذف شد` : c.kind === "stock" ? `موجودی «${c.name}» کم شد و تعداد اصلاح شد` : `قیمت «${c.name}» تغییر کرد`))
-    .join("؛ ");
+export function describeChange(c: CartChange): string {
+  if (c.kind === "removed") return `«${c.name}» ناموجود شد و از سبد حذف شد`;
+  if (c.kind === "stock") return `موجودی «${c.name}» کم شد و تعداد اصلاح شد`;
+  return `قیمت «${c.name}» تغییر کرد`;
 }
+
+export const describeChanges = (changes: CartChange[]): string => changes.map(describeChange).join("؛ ");

@@ -14,7 +14,7 @@ import {
   normalizeStoredItem,
   mergeCartLines,
   reconcileCart,
-  describeChanges,
+  describeChange,
   clampQuantity,
 } from "~/utils/cartLogic";
 import { useToast } from "~/composables/useToast";
@@ -158,7 +158,7 @@ export const useCartStore = defineStore("cart", () => {
         }
         items.value = next;
         _saveToLocalStorage();
-        if (changes.length && !opts.silent) showToast(describeChanges(changes), "info");
+        if (!opts.silent) changes.forEach((c) => showToast(describeChange(c), "info"));
       } finally {
         revalidating = null;
       }

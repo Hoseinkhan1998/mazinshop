@@ -16,7 +16,7 @@ import HeaderSearch from "~/components/HeaderSearch.vue";
 import { useDevLogin } from "~/composables/useDevLogin";
 
 const authStore = useAuthStore();
-const { toast, trigger: showToast } = useToast();
+const { toasts, trigger: showToast } = useToast();
 const route = useRoute();
 
 // auth state is read from the client-only session, so gate it until mounted to keep the first client render identical to the SSR HTML (no hydration mismatch)
@@ -258,15 +258,13 @@ onUnmounted(() => {
         </div>
       </main>
 
-      <Transition name="toast-slide">
-        <div v-if="toast.show" class="toast toast-top toast-start z-[9999]">
-          <div class="py-2 text-white px-6 max-w-[40vh] flex items-center gap-2 font-semibold" :class="['alert', toast.type]">
-            <v-icon v-if="toast.type === 'alert-error'" class="!text-2xl">mdi-alert</v-icon>
-            <v-icon v-if="toast.type === 'alert-success'" class="!text-2xl">mdi-check-circle</v-icon>
-            <span>{{ toast.message }}</span>
-          </div>
+      <TransitionGroup name="toast-slide" tag="div" class="toast toast-top toast-start z-[9999]" aria-live="polite">
+        <div v-for="t in toasts" :key="t.id" class="py-2 text-white px-6 max-w-[40vh] flex items-center gap-2 font-semibold" :class="['alert', t.type]">
+          <v-icon v-if="t.type === 'alert-error'" class="!text-2xl">mdi-alert</v-icon>
+          <v-icon v-if="t.type === 'alert-success'" class="!text-2xl">mdi-check-circle</v-icon>
+          <span>{{ t.message }}</span>
         </div>
-      </Transition>
+      </TransitionGroup>
 
       <footer v-if="route.path !== '/login'" class="bg-neutral-900 text-white pt-10 pb-4 relative z-20">
         <div class="container mx-auto px-10">
@@ -497,6 +495,12 @@ onUnmounted(() => {
 .toast-slide-enter-active,
 .toast-slide-leave-active {
   transition: all 0.5s ease-in-out;
+}
+.toast-slide-leave-active {
+  position: absolute;
+}
+.toast-slide-move {
+  transition: transform 0.4s ease;
 }
 
 .toast-slide-enter-from,
