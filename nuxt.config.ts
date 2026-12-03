@@ -13,20 +13,16 @@ export default defineNuxtConfig({
     shim: false,
   },
   runtimeConfig: {
-    smsirApiKey: process.env.SMSIR_API_KEY,
-    smsirTemplateId: process.env.SMSIR_TEMPLATE_ID, // مثلاً: 123456
-    smsirParamName: process.env.SMSIR_PARAM_NAME || "CODE", // نام پارامتر در قالب تایید
-    otpPepper: process.env.OTP_PEPPER, // یک رشته تصادفی قوی
     supabaseServiceRole: process.env.SUPABASE_SERVICE_ROLE_KEY,
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
-    // for sandbox mode
-    smsirSandbox: process.env.SMSIR_SANDBOX === "1",
-
-    authAliasDomain: process.env.AUTH_ALIAS_DOMAIN || "auth.mazinshop.local", // برای ایمیل مصنوعی
+    // DEV ONLY: enables /api/auth/dev-login (the route also re-checks NODE_ENV at request time)
+    devLoginEnabled: process.env.NODE_ENV !== "production" && process.env.DEV_LOGIN === "1",
 
     public: {
       supabaseUrl: process.env.SUPABASE_URL,
       supabaseKey: process.env.SUPABASE_KEY,
+      // DEV ONLY: shows the dev login buttons / switcher in the UI
+      devLoginEnabled: process.env.NODE_ENV !== "production" && process.env.DEV_LOGIN === "1",
     },
   },
 

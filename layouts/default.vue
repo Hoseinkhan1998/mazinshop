@@ -13,14 +13,31 @@ import { useCartStore } from "~/stores/cart";
 import { useTypesStore } from "~/stores/types";
 import { useProductStore } from "~/stores/products";
 import HeaderSearch from "~/components/HeaderSearch.vue";
+import { useDevLogin } from "~/composables/useDevLogin";
 
 const authStore = useAuthStore();
-const { toast } = useToast();
+const { toast, trigger: showToast } = useToast();
 const route = useRoute();
 
 const isLoggedIn = computed(() => authStore.isLoggedIn);
 const displayName = computed(() => authStore.profile?.full_name || "کاربر مهمان");
 const isAdmin = computed(() => authStore.isAdmin);
+
+// DEV ONLY: quick identity switcher (rendered only when public.devLoginEnabled)
+const { enabled: devLoginEnabled, loginAs: devLoginAs } = useDevLogin();
+const devSwitching = ref(false);
+const devIdentity = computed(() => (!authStore.isLoggedIn ? "مهمان" : authStore.isAdmin ? "ادمین تست" : "کاربر تست"));
+const switchDev = async (role: "admin" | "user" | "guest") => {
+  devSwitching.value = true;
+  try {
+    if (role === "guest") await authStore.signOut();
+    else await devLoginAs(role);
+  } catch (e: any) {
+    showToast(e?.data?.statusMessage || e?.message || "تغییر هویت با خطا مواجه شد.", "error");
+  } finally {
+    devSwitching.value = false;
+  }
+};
 
 const cartStore = useCartStore();
 const typesStore = useTypesStore();
@@ -198,7 +215,7 @@ onUnmounted(() => {
 
               <!-- ورود/خروج -->
               <ClientOnly>
-                <NuxtLink v-if="!isLoggedIn" to="/login">
+                <NuxtLink v-if="!isLoggedIn && devLoginEnabled" to="/login">
                   <div class="bg-stone-600 !text-white rounded-lg hover:bg-stone-500 transition-all duration-150 px-4 py-2">ورود / ثبت نام</div>
                 </NuxtLink>
               </ClientOnly>
@@ -410,6 +427,23 @@ onUnmounted(() => {
             </v-card-actions>
           </v-card>
         </v-dialog>
+      </ClientOnly>
+
+      <ClientOnly>
+        <div v-if="devLoginEnabled" class="fixed bottom-4 right-4 z-[60]" data-testid="dev-switcher">
+          <v-menu location="top">
+            <template v-slot:activator="{ props }">
+              <v-btn v-bind="props" :loading="devSwitching" size="small" rounded="lg" color="amber-darken-2" variant="flat" prepend-icon="mdi-account-switch">
+                {{ devIdentity }} · فقط توسعه
+              </v-btn>
+            </template>
+            <v-list density="compact">
+              <v-list-item @click="switchDev('admin')"><v-list-item-title>ورود به‌عنوان ادمین</v-list-item-title></v-list-item>
+              <v-list-item @click="switchDev('user')"><v-list-item-title>ورود به‌عنوان کاربر عادی</v-list-item-title></v-list-item>
+              <v-list-item v-if="isLoggedIn" @click="switchDev('guest')"><v-list-item-title>خروج (مهمان)</v-list-item-title></v-list-item>
+            </v-list>
+          </v-menu>
+        </div>
       </ClientOnly>
 
       <ClientOnly>

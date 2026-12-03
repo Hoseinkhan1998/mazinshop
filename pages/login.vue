@@ -1,75 +1,34 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { useAuthStore } from "~/stores/auth";
 import { useToast } from "~/composables/useToast";
+import { useDevLogin, type DevRole } from "~/composables/useDevLogin";
 import { useRoute, useRouter } from "vue-router";
 
-const { $supabase } = useNuxtApp();
-const authStore = useAuthStore();
 const { trigger: showToast } = useToast();
 const route = useRoute();
 const router = useRouter();
+const { enabled: devLoginEnabled, loginAs } = useDevLogin();
 
+// same-origin paths only ("//evil.com" and "/\evil.com" are rejected)
 const redirectTo = computed(() => {
   const q = (route.query.redirect as string) || "/";
-  return q.startsWith("/") ? q : "/";
+  return q.startsWith("/") && !q.startsWith("//") && !q.startsWith("/\\") ? q : "/";
 });
 
-const phone = ref("");
-const fullName = ref("");
-const otp = ref("");
-const step = ref<"enter-phone" | "enter-otp">("enter-phone");
-const loading = ref(false);
+const loadingRole = ref<DevRole | null>(null);
 const errorMessage = ref("");
 
-const phoneIranRegex = /^09\d{9}$/;
-
-const sendCode = async () => {
+const devLogin = async (role: DevRole) => {
   errorMessage.value = "";
-  if (!phoneIranRegex.test(phone.value)) {
-    errorMessage.value = "شماره موبایل نامعتبر است (مثال: 09123456789)";
-    return;
-  }
-
-  loading.value = true;
+  loadingRole.value = role;
   try {
-    const resp = await $fetch("/api/auth/send-otp", {
-      method: "POST",
-      body: { phone: phone.value, full_name: fullName.value.trim() },
-    });
-    if (!(resp as any)?.success) throw new Error("ارسال کد با خطا مواجه شد.");
-    showToast("کد تایید ارسال شد.", "success");
-    step.value = "enter-otp";
-  } catch (e: any) {
-    errorMessage.value = e?.data?.statusMessage || e?.message || "ارسال کد با خطا مواجه شد.";
-  } finally {
-    loading.value = false;
-  }
-};
-
-const verifyCode = async () => {
-  errorMessage.value = "";
-  if (!otp.value) {
-    errorMessage.value = "کد تایید را وارد کنید.";
-    return;
-  }
-  loading.value = true;
-  try {
-    const resp = await $fetch("/api/auth/verify-otp", {
-      method: "POST",
-      body: { phone: phone.value, code: otp.value },
-    });
-    const tokens = (resp as any)?.tokens;
-    if (!tokens) throw new Error("تایید کد با خطا مواجه شد.");
-
-    await $supabase.auth.setSession(tokens);
-    await authStore.fetchUser();
+    await loginAs(role);
     showToast("با موفقیت وارد شدید!", "success");
     router.push(redirectTo.value);
   } catch (e: any) {
-    errorMessage.value = e?.data?.statusMessage || e?.message || "کد نامعتبر است.";
+    errorMessage.value = e?.data?.statusMessage || e?.message || "ورود با خطا مواجه شد.";
   } finally {
-    loading.value = false;
+    loadingRole.value = null;
   }
 };
 </script>
@@ -96,39 +55,33 @@ const verifyCode = async () => {
               <h2 class="text-xl font-bold text-stone-800">به<span class="mazin-logo-text text-3xl mx-1">مزین شاپ</span> خوش آمدید</h2>
             </div>
 
-            <div v-if="step === 'enter-phone'">
-              <div class="mb-4">
-                <v-text-field
-                  density="comfortable"
-                  rounded="lg"
-                  type="number"
-                  hide-spin-buttons
-                  v-model="phone"
-                  label="شماره موبایل"
-                  placeholder="09123456789"
-                  variant="outlined"
-                  color="#6d5842"
-                  required />
+            <div v-if="devLoginEnabled">
+              <div class="flex justify-center mb-5">
+                <span class="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300">فقط محیط توسعه</span>
               </div>
 
               <p v-if="errorMessage" class="text-red-500 mb-4 text-xs text-center font-bold">{{ errorMessage }}</p>
 
-              <v-btn class="group !rounded-xl" :loading="loading" color="primarymain" block height="48" @click="sendCode">
-                <span class="font-bold">ارسال کد تایید</span>
-                <v-icon class="ms-2 opacity-0 group-hover:opacity-100 transition-all duration-300" size="18">mdi-chevron-left</v-icon>
-              </v-btn>
-            </div>
-
-            <div v-else>
-              <div class="mb-4">
-                <v-text-field density="comfortable" rounded="lg" v-model="otp" label="کد تایید پیامک شده" variant="outlined" color="#6d5842" required />
+              <div class="flex flex-col gap-3">
+                <v-btn class="!rounded-xl" :loading="loadingRole === 'admin'" :disabled="!!loadingRole" color="primarymain" block height="48" @click="devLogin('admin')">
+                  <v-icon class="me-2 text-yellow-400" size="20">mdi-crown</v-icon>
+                  <span class="font-bold">ورود به‌عنوان ادمین (تست)</span>
+                </v-btn>
+                <v-btn class="!rounded-xl" variant="outlined" color="#6d5842" :loading="loadingRole === 'user'" :disabled="!!loadingRole" block height="48" @click="devLogin('user')">
+                  <v-icon class="me-2" size="20">mdi-account</v-icon>
+                  <span class="font-bold">ورود به‌عنوان کاربر عادی (تست)</span>
+                </v-btn>
               </div>
-
-              <p v-if="errorMessage" class="text-red-500 mb-4 text-xs text-center font-bold">{{ errorMessage }}</p>
-
-              <v-btn :loading="loading" color="primarymain" block height="48" class="!rounded-xl font-bold" @click="verifyCode">تایید و ورود</v-btn>
-              <v-btn variant="text" block class="mt-4 !text-stone-500 !text-xs" @click="step = 'enter-phone'">ویرایش شماره موبایل</v-btn>
             </div>
+
+            <div v-else class="text-center">
+              <div class="w-16 h-16 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <v-icon size="32" color="primary">mdi-account-clock-outline</v-icon>
+              </div>
+              <p class="text-stone-600 font-medium mb-6 leading-8">ورود به حساب کاربری به‌زودی فعال می‌شود</p>
+              <v-btn to="/" color="primarymain" block height="48" class="!rounded-xl font-bold">بازگشت به صفحه اصلی</v-btn>
+            </div>
+
           </div>
         </div>
       </div>
