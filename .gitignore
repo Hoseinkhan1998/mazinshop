@@ -22,3 +22,6 @@ logs
 .env
 .env.*
 !.env.example
+
+# Commander/Developer prompt files (never push)
+prompts/
