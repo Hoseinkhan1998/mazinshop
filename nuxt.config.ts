@@ -1,6 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
+import { primary } from "./theme/colors";
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
@@ -8,6 +9,13 @@ export default defineNuxtConfig({
   css: ["@/assets/css/main.css"],
   app: {
     head: {
+      htmlAttrs: { lang: "fa", dir: "rtl" },
+      title: "مزین شاپ",
+      meta: [
+        { name: "description", content: "فروشگاه اینترنتی مزین‌شاپ با هدف ارائه محصولات باکیفیت و تجربه خریدی آسان و مطمئن راه‌اندازی شده است." },
+        { name: "theme-color", content: primary },
+        { name: "color-scheme", content: "light" },
+      ],
       link: [{ rel: "preload", as: "font", type: "font/woff", href: "/fonts/Sahel.woff", crossorigin: "" }],
     },
   },

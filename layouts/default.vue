@@ -145,8 +145,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <v-app>
-    <div class="relative min-h-screen flex flex-col">
+  <div class="relative min-h-screen flex flex-col overflow-x-clip">
       <header v-if="route.path !== '/login' && route.path !== '/information'" class="fixed w-full top-0 z-50 bg-stone-300/80 backdrop-blur-2xl transition-transform duration-300">
         <nav class="container mx-auto px-4 py-3">
           <div class="grid grid-cols-12 items-center">
@@ -455,8 +454,7 @@ onUnmounted(() => {
           </v-card>
         </v-dialog>
       </ClientOnly>
-    </div>
-  </v-app>
+  </div>
 </template>
 
 <style scoped>

@@ -1,11 +1,9 @@
 <template>
-  <div>
-    <VApp>
-      <NuxtLayout>
-        <NuxtPage />
-      </NuxtLayout>
-    </VApp>
-  </div>
+  <VApp>
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+  </VApp>
 </template>
 
 <script setup lang="ts">
