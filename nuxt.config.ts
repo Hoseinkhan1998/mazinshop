@@ -5,6 +5,11 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ["@nuxt/image", "@pinia/nuxt", "vuetify-nuxt-module"],
   css: ["@/assets/css/main.css"],
+  app: {
+    head: {
+      link: [{ rel: "preload", as: "font", type: "font/woff", href: "/fonts/Sahel.woff", crossorigin: "" }],
+    },
+  },
   vite: {
     plugins: [tailwindcss()],
   },

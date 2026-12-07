@@ -1,35 +1,121 @@
 @import "tailwindcss";
 @plugin "daisyui";
 
+/* ---------- Design tokens (see DESIGN.md) ----------
+   Colours must stay identical to theme/colors.ts (tests/theme.test.ts). */
+@theme static {
+  --color-brand-50: #f8f5f1;
+  --color-brand-100: #efe9e1;
+  --color-brand-200: #dfd3c4;
+  --color-brand-300: #cbb8a0;
+  --color-brand-400: #b69a78;
+  --color-brand-500: #9a7e5e;
+  --color-brand-600: #6d5842;
+  --color-brand-700: #5a4836;
+  --color-brand-800: #46382a;
+  --color-brand-900: #2f261d;
+  --color-primary: #6d5842;
+  --color-primarymain: #6d5842;
+  --color-error: #b91c1c;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-info: #1d4ed8;
+
+  --font-sans: "Sahel", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-control: 0.5rem; /* 8px: buttons, chips */
+  --radius-input: 0.75rem; /* 12px: inputs, small cards */
+  --radius-card: 1rem; /* 16px */
+  --radius-panel: 1.5rem; /* 24px: panels, sheets */
+
+  --shadow-resting: 0 1px 2px rgb(70 56 42 / 0.06), 0 1px 3px rgb(70 56 42 / 0.1);
+  --shadow-hover: 0 10px 20px -8px rgb(70 56 42 / 0.22), 0 4px 8px -4px rgb(70 56 42 / 0.12);
+  --shadow-overlay: 0 24px 48px -12px rgb(47 38 29 / 0.3), 0 8px 16px -8px rgb(47 38 29 / 0.18);
+
+  --leading-body: 1.8;
+  --leading-heading: 1.4;
+}
+
+:root {
+  color-scheme: light;
+
+  /* space reserved for the fixed header */
+  --header-height: 7rem;
+
+  --z-fab: 30;
+  --z-bottom-bar: 40;
+  --z-header: 50;
+  --z-overlay: 2400; /* Vuetify overlays / dialogs */
+  --z-toast: 10000; /* always above dialogs */
+}
+
+/* ---------- Font ---------- */
 @font-face {
   font-family: "Sahel";
-  src: url("/fonts/Sahel-Black.eot");
-  src: url("/fonts/Sahel-Black.eot?#iefix") format("embedded-opentype"), /* url('/fonts/Sahel-Black.woff2') format('woff2'), */ url("/fonts/Sahel-Black.woff") format("woff"),
-    url("/fonts/Sahel-Black.ttf") format("truetype");
+  src: url("/fonts/Sahel.woff") format("woff"), url("/fonts/Sahel.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Sahel";
+  src: url("/fonts/Sahel-Bold.woff") format("woff"), url("/fonts/Sahel-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Sahel";
+  src: url("/fonts/Sahel-Black.woff") format("woff"), url("/fonts/Sahel-Black.ttf") format("truetype");
   font-weight: 900;
   font-style: normal;
-}
-
-@font-face {
-  font-family: "Sahel";
-  src: url("/fonts/Sahel-Bold.eot");
-  src: url("/fonts/Sahel-Bold.eot?#iefix") format("embedded-opentype"), /* url('/fonts/Sahel-Bold.woff2') format('woff2'), */ url("/fonts/Sahel-Bold.woff") format("woff"),
-    url("/fonts/Sahel-Bold.ttf") format("truetype");
-  font-weight: bold;
-  font-style: normal;
-}
-
-@font-face {
-  font-family: "Sahel";
-  src: url("/fonts/Sahel.eot");
-  src: url("/fonts/Sahel.eot?#iefix") format("embedded-opentype"), /* url('/fonts/Sahel.woff2') format('woff2'), */ url("/fonts/Sahel.woff") format("woff"),
-    url("/fonts/Sahel.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
+  font-display: swap;
 }
 
 * {
   font-family: "Sahel", sans-serif;
+}
+
+/* ---------- Layout and typography helpers ---------- */
+@layer components {
+  .page-container {
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  .page-title {
+    font-size: 1.5rem;
+    font-weight: 900;
+    line-height: var(--leading-heading);
+  }
+
+  .section-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: var(--leading-heading);
+  }
+
+  @media (width >= 48rem) {
+    .page-container {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .page-container {
+      padding-inline: 2rem;
+    }
+    .page-title {
+      font-size: 1.875rem;
+    }
+    .section-title {
+      font-size: 1.5rem;
+    }
+  }
 }
 
 .hov {
@@ -37,12 +123,12 @@
 }
 
 .mybg {
-  background: #6d5842 !important;
+  background: var(--color-primary) !important;
   color: white !important;
-  border-radius: 8px !important;
+  border-radius: var(--radius-control) !important;
 }
 .mybg:hover {
-  background: #6d5842d2 !important;
+  background: color-mix(in srgb, var(--color-primary) 82%, transparent) !important;
 }
 
 input:-webkit-autofill,
