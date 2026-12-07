@@ -4,7 +4,7 @@ Persian / RTL online shop for home-decor materials. Live: https://mazzinshop.ir 
 
 ## Stack
 - Nuxt 4 (Vue 3, Nitro server routes) + TypeScript
-- Vuetify (`vuetify-nuxt-module`), Tailwind CSS 4 + DaisyUI
+- Vuetify 3 (`vuetify-nuxt-module`) and Tailwind CSS 4, ordered with CSS cascade layers (see `DESIGN.md`)
 - Pinia stores, Swiper, Axios, `@nuxt/image`
 - Supabase (Postgres, Auth, Storage, RLS)
 - Vitest for unit tests
@@ -23,7 +23,7 @@ npm run dev              # http://localhost:3000
 | `SUPABASE_KEY` | Key used by the browser Supabase client (public) |
 | `SUPABASE_ANON_KEY` | Anon key used server-side for the password grant |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service-role key, server only, bypasses RLS |
-| `DEV_LOGIN` | `1` on a developer machine enables the dev-only login switch. Never set on Vercel |
+| `DEV_LOGIN` | `1` on a developer machine enables the dev-only login switch and `/dev/ui`. Never set on Vercel |
 
 ## Scripts
 - `npm run dev` – dev server
@@ -31,16 +31,28 @@ npm run dev              # http://localhost:3000
 - `npm test` – unit tests (Vitest)
 
 ## Folder structure
-- `pages/` – routes (home, products, product page, cart `shoppingcard`, checkout `userInfo`, profile `information`, articles, `admin/*`)
-- `components/` – UI components (home sections, admin managers for types/attributes/variants, search)
-- `layouts/default.vue` – header, footer, admin tools, dev identity switcher
+- `pages/` – routes (home, products, product page, cart `shoppingcard`, checkout `userInfo`, profile `information`, articles, `admin/*`, `dev/ui`)
+- `components/layout/` – header, footer, toast stack
+- `components/ui/` – shared building blocks (price, quantity stepper, empty state, dialogs)
+- `components/product/` – product card and its skeleton
+- `components/admin/`, `components/dev/` – floating admin actions, dev identity switcher
+- `components/` (rest) – home sections, admin managers for types/attributes/variants, search
+- `layouts/default.vue` – composes the shell and loads shared data
+- `assets/css/main.css` – design tokens, fonts and shared classes
+- `theme/colors.ts` – brand palette shared by Vuetify and Tailwind
+- `build/` – PostCSS plugin that puts Vuetify styles in their own cascade layer
 - `stores/` – Pinia stores (`auth`, `cart`, `products`, `types`, `attributes`, `comments`, `articles`)
-- `composables/` – toast, global loader, pricing helpers, dev login
+- `composables/` – toast, global loader, visible types, pricing helpers, dev login
+- `utils/` – pricing and Persian formatting helpers
 - `middleware/` – `authenticated`, `admin-auth`
 - `plugins/` – Supabase client, auth bootstrap
 - `server/api/` – Nitro routes (products, search, home discounted, view tracking, `auth/dev-login`)
 - `server/utils/` – Supabase admin client, dev-login guard
 - `supabase/migrations/` – SQL applied to the live DB (managed outside this app code)
+- `tests/` – Vitest unit tests
+
+## Design
+Tokens, breakpoints, shared components and their rules are described in [DESIGN.md](DESIGN.md). With `DEV_LOGIN=1`, `/dev/ui` shows every token and component in all states (404 otherwise).
 
 ## Database overview (Supabase, public schema)
 `profiles` (user data + `role`: `admin` | `user`), `products`, `product_variants` (`price`, `discount_percent`, `discounted_price`, `stock_quantity`, `attributes`), `types`, `attributes`, `type_attributes`, `type_attribute_options`, `cart_items`, `orders`, `order_items`, `addresses`, `favorites`, `comments`, `comment_votes`, `articles`, `product_daily_views`.
