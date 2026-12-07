@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col items-center justify-center space-y-4">
+  <div class="flex flex-col items-center justify-center">
     <div class="relative">
       <div class="absolute inset-0 bg-stone-400/20 blur-3xl rounded-full animate-pulse"></div>
       

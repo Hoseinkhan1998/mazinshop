@@ -62,12 +62,12 @@ const handleRemoveItem = (variantId: number) => {
   </div>
   <div
     v-else-if="!cartStore.items || cartStore.items.length === 0"
-    class="flex flex-col items-center justify-center min-h-[50vh] bg-white rounded-3xl border border-dashed border-stone-200 p-10 shadow-sm">
+    class="flex flex-col items-center justify-center min-h-[50vh] bg-white rounded-3xl border border-dashed border-stone-200 shadow-sm">
     <v-icon size="100" color="stone-lighten-3" class="mb-6 opacity-20">mdi-cart-off</v-icon>
     <p class="text-xl font-bold text-stone-400 mb-6">سبد خرید شما فعلاً خالی است!</p>
-    <v-btn to="/products" color="primary" height="48" class="!rounded-xl !px-10 font-bold mybg hov"> شروع خرید از MazinShop </v-btn>
+    <v-btn to="/products" color="primary" height="48" class="!rounded-xl !px-10 mybg hov"> شروع خرید از MazinShop </v-btn>
   </div>
-  <div v-else class="mx-auto px-4 lg:px-8 pb-28 lg:pb-0">
+  <div v-else class="mx-auto px-4 lg:pb-0">
     <div class="flex items-center gap-4 mb-8">
       <h1 class="text-3xl font-black text-stone-800">سبد خرید</h1>
       <v-chip v-if="cartStore.totalItems > 0" color="primary" size="small" variant="flat"> {{ formatNumber(cartStore.totalItems) }} کالا </v-chip>
@@ -79,8 +79,8 @@ const handleRemoveItem = (variantId: number) => {
         <div
           v-for="item in cartStore.items"
           :key="item.variantId"
-          class="group bg-white rounded-xl border border-stone-100 p-3 sm:p-4 transition-all duration-300 hover:shadow-xl hover:shadow-stone-100 grid grid-cols-12 gap-3 sm:gap-6 items-center">
-          <div class="w-20 h-20 sm:w-32 sm:h-32 flex-shrink-0 bg-stone-50 rounded-xl overflow-hidden border border-stone-50 p-1 sm:p-2 col-span-3 sm:col-span-2">
+          class="group bg-white rounded-xl border border-stone-100 transition-all duration-300 hover:shadow-xl hover:shadow-stone-100 grid grid-cols-12 gap-3 sm:gap-6 items-center">
+          <div class="w-20 h-20 sm:w-32 sm:h-32 flex-shrink-0 bg-stone-50 rounded-xl overflow-hidden border border-stone-50 col-span-3 sm:col-span-2">
             <img :src="item.image" :alt="item.name" class="w-full h-full object-contain mix-blend-multiply" />
           </div>
 
@@ -97,8 +97,8 @@ const handleRemoveItem = (variantId: number) => {
               <span class="text-xs text-stone-500 font-medium">{{ item.variantName }}</span>
             </div>
 
-            <div class="flex flex-wrap sm:pe-5 items-center justify-between gap-3 sm:gap-4">
-              <div class="flex items-center bg-stone-50 rounded-xl border border-stone-100 p-1">
+            <div class="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+              <div class="flex items-center bg-stone-50 rounded-xl border border-stone-100">
                 <v-btn icon variant="text" size="32" color="primary" @click="handleUpdateQuantity(item.variantId, item.quantity + 1)" :disabled="item.quantity >= item.stock">
                   <v-icon size="18">mdi-plus</v-icon>
                 </v-btn>
@@ -112,10 +112,10 @@ const handleRemoveItem = (variantId: number) => {
                 <div class="flex flex-col items-end">
                   <div v-if="item.unitPrice < item.price" class="flex items-center gap-2 mb-1">
                     <span class="text-xs text-stone-400 line-through">{{ formatNumber(item.price) }}</span>
-                    <span class="bg-red-500 text-white rounded-full px-2 py-0.5 text-[10px] font-bold">{{ formatNumber(item.discountPercent) }}٪ تخفیف</span>
+                    <span class="bg-red-500 text-white rounded-full px-2 text-[10px] font-bold">{{ formatNumber(item.discountPercent) }}٪ تخفیف</span>
                   </div>
                   <p class="text-lg font-black text-stone-800">{{ formatNumber(item.unitPrice) }} <span class="text-[10px] text-stone-500">تومان</span></p>
-                  <p v-if="item.quantity > 1" class="text-[11px] text-stone-500 mt-0.5">جمع: {{ formatNumber(item.unitPrice * item.quantity) }} تومان</p>
+                  <p v-if="item.quantity > 1" class="text-[11px] text-stone-500">جمع: {{ formatNumber(item.unitPrice * item.quantity) }} تومان</p>
                 </div>
               </div>
             </div>
@@ -148,8 +148,8 @@ const handleRemoveItem = (variantId: number) => {
               </div>
             </div>
           </div>
-          <div class="flex justify-center items-center px-2 sm:px-10">
-            <button class="!rounded-2xl !text-base sm:!text-lg w-full py-3 sm:py-2 flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">
+          <div class="flex justify-center items-center px-2">
+            <button class="!rounded-2xl !text-base sm:!text-lg w-full py-3 flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">
               ادامه فرآیند خرید
               <v-icon end class="ms-2">mdi-chevron-left</v-icon>
             </button>
@@ -180,7 +180,7 @@ const handleRemoveItem = (variantId: number) => {
           <p class="text-sm text-stone-500 mt-2">برای ثبت سفارش و ادامه تسویه‌حساب، لطفاً ابتدا وارد شوید.</p>
         </div>
         <div class="flex flex-col gap-3">
-          <v-btn color="primary" height="48" class="!rounded-xl font-bold mybg hov" @click="goToLogin"> ورود یا ثبت‌نام </v-btn>
+          <v-btn color="primary" height="48" class="!rounded-xl mybg hov" @click="goToLogin"> ورود یا ثبت‌نام </v-btn>
           <v-btn variant="text" color="stone" @click="showLoginPrompt = false"> انصراف و بازگشت </v-btn>
         </div>
       </v-card>

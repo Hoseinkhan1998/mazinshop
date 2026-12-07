@@ -142,7 +142,7 @@ const handleSubmit = async () => {
               <button
                 type="button"
                 @click="removeImage(index)"
-                class="absolute top-0 right-0 -mt-2 -mr-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center">
+                class="absolute top-0 right-0 text-white rounded-full w-6 h-6 flex items-center justify-center">
                 <v-icon class="!text-white !text-sm">mdi-close</v-icon>
               </button>
             </div>

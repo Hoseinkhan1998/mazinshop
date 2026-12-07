@@ -159,7 +159,7 @@ onUnmounted(() => {
         </transition>
       </div>
 
-      <div class="relative h-full container mx-auto px-6 lg:px-16 flex !pt-20">
+      <div class="relative h-full container mx-auto px-6 flex !pt-20">
         <div class="grid grid-cols-12 w-full">
           <div class="col-span-12 lg:col-span-7 text-white">
             <!-- Container for Title and Subtitle to prevent layout shift -->
@@ -206,7 +206,7 @@ onUnmounted(() => {
                   prevImage();
                   startAutoPlay();
                 "
-                class="text-white hover:text-[#b69a78] transition-all hover:-translate-y-1 active:scale-90">
+                class="text-white transition-all hover:-translate-y-1 active:scale-90">
                 <v-icon size="28">mdi-chevron-up</v-icon>
               </button>
 
@@ -226,7 +226,7 @@ onUnmounted(() => {
                   nextImage();
                   startAutoPlay();
                 "
-                class="text-white hover:text-[#b69a78] transition-all hover:translate-y-1 active:scale-90">
+                class="text-white transition-all hover:translate-y-1 active:scale-90">
                 <v-icon size="28">mdi-chevron-down</v-icon>
               </button>
             </div>
@@ -237,7 +237,7 @@ onUnmounted(() => {
       <div class="absolute bottom-0 left-0 right-0 h-12 bg-white rounded-t-[40px] z-10"></div>
     </section>
     <!-- Product Categories Section -->
-    <section class="bg-white py-6 px-6 lg:px-16 overflow-hidden">
+    <section class="bg-white py-6 px-6 overflow-hidden">
       <HomePageCategories linkBase="/products" queryKey="type" />
     </section>
 
@@ -245,7 +245,7 @@ onUnmounted(() => {
     <HomePageDiscounted />
 
     <!-- Promotional Cards Section -->
-    <section class="bg-white px-6 lg:px-16 py-12 pb-24">
+    <section class="bg-white px-6 py-12">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div class="group relative rounded-[40px] overflow-hidden h-[400px] shadow-lg">
           <img src="/images/type-default.jpg" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
@@ -255,7 +255,7 @@ onUnmounted(() => {
             <h2 class="text-white text-3xl font-black mt-2 leading-tight">دفتر کار خود را<br />حرفه‌ای و خاص چیدمان کنید</h2>
             <NuxtLink
               to="/products"
-              class="inline-flex items-center gap-2 mt-6 px-6 py-3 bg-white text-neutral-900 rounded-full font-bold hover:bg-[#b69a78] hover:text-white transition-all">
+              class="inline-flex items-center gap-2 mt-6 px-6 py-3 bg-white text-neutral-900 rounded-full font-bold hover:text-white transition-all">
               مشاهده محصولات
               <v-icon size="18">mdi-arrow-left</v-icon>
             </NuxtLink>
@@ -270,7 +270,7 @@ onUnmounted(() => {
             <h2 class="text-white text-3xl font-black mt-2 leading-tight">روح زندگی در<br />جزئیات طراحی داخلی خانه</h2>
             <NuxtLink
               to="/products"
-              class="inline-flex items-center gap-2 mt-6 px-6 py-3 bg-white text-neutral-900 rounded-full font-bold hover:bg-[#b69a78] hover:text-white transition-all">
+              class="inline-flex items-center gap-2 mt-6 px-6 py-3 bg-white text-neutral-900 rounded-full font-bold hover:text-white transition-all">
               مشاهده محصولات
               <v-icon size="18">mdi-arrow-left</v-icon>
             </NuxtLink>
@@ -279,14 +279,14 @@ onUnmounted(() => {
       </div>
     </section>
     <!-- Best-selling products Section -->
-    <section class="bg-white px-6 lg:px-16 py-6">
+    <section class="bg-white px-6 py-6">
       <HomePageBestselling />
     </section>
 
     <!-- Features Section-->
-    <section class="bg-white px-6 lg:px-16 py-12 relative z-20">
+    <section class="bg-white px-6 py-12 relative z-20">
       <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="p-8 rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
+        <div class="rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
           <div class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
             <v-icon size="28" class="">mdi-truck-fast-outline</v-icon>
           </div>
@@ -296,7 +296,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="p-8 rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
+        <div class="rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
           <div class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
             <v-icon size="28" class="">mdi-shield-star-outline</v-icon>
           </div>
@@ -306,7 +306,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="p-8 rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
+        <div class="rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
           <div class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
             <v-icon size="28" class="">mdi-cash-check</v-icon>
           </div>

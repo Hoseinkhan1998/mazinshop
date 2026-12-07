@@ -129,7 +129,7 @@ onMounted(async () => {
     <!-- متفاوت: یک پنل/گالری -->
     <div class="relative rounded-[28px] overflow-hidden border border-neutral-100 bg-white">
       <!-- Top strip -->
-      <div class="!p-3 sm:p-8 border-b border-neutral-100 bg-gradient-to-l from-neutral-900 via-neutral-600 to-neutral-400">
+      <div class="!p-3 border-b border-neutral-100 bg-gradient-to-l from-neutral-900 via-neutral-600 to-neutral-400">
         <div class="flex items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2 mb-2">
@@ -143,14 +143,14 @@ onMounted(async () => {
       </div>
 
       <!-- Grid Swiper -->
-      <div class="!p-5 sm:p-6">
+      <div class="!p-5">
         <Swiper v-bind="swiperOptions" :modules="modules" class="bestSwiper select-none" @swiper="setBestSwiper" dir="rtl" style="direction: rtl">
           <SwiperSlide v-for="p in products" :key="p.id">
             <!-- Compact Product Card -->
             <div
               class="group rounded-[18px] border border-neutral-100 bg-white !pe-3 hover:border-[#b69a78]/60 hover:shadow-[0_18px_50px_rgba(182,154,120,0.18)] transition-all duration-500 cursor-pointer overflow-hidden"
               @click="(e) => goProduct(e, p)">
-              <div class="flex items-center gap-4 p-3">
+              <div class="flex items-center gap-4">
                 <!-- Image -->
                 <div class="w-[70px] h-[70px] rounded-2xl overflow-hidden bg-neutral-100 flex-shrink-0">
                   <img :src="p.image" draggable="false" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt="" />
@@ -203,7 +203,7 @@ onMounted(async () => {
         <!-- Mobile CTA -->
         <button
           type="button"
-          class="sm:hidden mt-6 w-full h-12 rounded-full bg-neutral-900 text-white font-bold text-sm hover:bg-[#b69a78] transition-all flex items-center justify-center gap-2"
+          class="sm:hidden mt-6 w-full h-12 rounded-full text-white transition-all flex items-center justify-center gap-2"
           @click="router.push('/products?sort=bestselling')">
           مشاهده همه
           <v-icon size="18">mdi-arrow-left</v-icon>

@@ -111,7 +111,7 @@ const handleSave = async () => {
           @keydown.enter.prevent="addValueToChips"
           @click:append-inner="addValueToChips"></v-text-field>
 
-        <div v-if="chipValues.length > 0" class="mt-2 p-2 border rounded-lg min-h-[50px]">
+        <div v-if="chipValues.length > 0" class="mt-2 border rounded-lg min-h-[50px]">
           <v-chip v-for="(chip, index) in chipValues" :key="index" class="ml-2 mb-2" closable @click:close="removeChip(index)">
             {{ chip }}
           </v-chip>

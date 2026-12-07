@@ -448,8 +448,8 @@ const handleSubmit = async () => {
 
       <v-list v-if="product.product_variants && product.product_variants.length > 0" density="compact">
         <v-list-item v-for="variant in product.product_variants" :key="variant.id" class="border-b">
-          <v-list-item-title class="font-semibold">{{ formatAttributes(variant.attributes) }}</v-list-item-title>
-          <v-list-item-subtitle class="flex flex-wrap items-center gap-2">
+          <v-list-item-title>{{ formatAttributes(variant.attributes) }}</v-list-item-title>
+          <v-list-item-subtitle>
             <span> قیمت: {{ Number(variant.price).toLocaleString("fa-IR") }} تومان - موجودی: {{ variant.stock_quantity }} عدد </span>
 
             <!-- ✅ badge تخفیف -->
@@ -572,5 +572,5 @@ const handleSubmit = async () => {
       </v-form>
     </div>
   </div>
-  <div v-else class="p-4 text-center text-gray-500">در حال بارگذاری اطلاعات محصول...</div>
+  <div v-else class="text-center text-gray-500">در حال بارگذاری اطلاعات محصول...</div>
 </template>

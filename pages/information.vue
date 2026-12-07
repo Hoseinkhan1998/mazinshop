@@ -579,11 +579,11 @@ const deleteAddress = async () => {
                 <!-- <v-btn size="small" variant="text" class="!text-blue-600" @click="startEditAddress(addr)">ویرایش</v-btn> -->
                 <div @click="startEditAddress(addr)" class="cursor-pointer text-blue-600">
                   <v-icon>mdi-pencil</v-icon>
-                  <v-tooltip class="text-xs" activator="parent" location="bottom"> ویرایش آدرس</v-tooltip>
+                  <v-tooltip activator="parent" location="bottom"> ویرایش آدرس</v-tooltip>
                 </div>
                 <div class="cursor-pointer text-red-600" @click="askDeleteAddress(addr.id)">
                   <v-icon>mdi-delete</v-icon>
-                  <v-tooltip class="text-xs" activator="parent" location="bottom"> حذف آدرس</v-tooltip>
+                  <v-tooltip activator="parent" location="bottom"> حذف آدرس</v-tooltip>
                 </div>
               </div>
             </div>
@@ -635,7 +635,7 @@ const deleteAddress = async () => {
 
             <!-- Toggle گیرنده -->
             <div class="col-span-12 flex items-center gap-2">
-              <v-switch v-model="notSelfRecipient" density="compact" size="10px" color="primary" hide-details :label="'گیرنده خودم نیستم'" />
+              <v-switch v-model="notSelfRecipient" density="compact" color="primary" hide-details :label="'گیرنده خودم نیستم'" />
             </div>
 
             <!-- فیلدهای گیرنده فقط وقتی گیرنده خود کاربر نیست -->
@@ -675,7 +675,7 @@ const deleteAddress = async () => {
   <!-- Confirm Delete Address -->
   <v-dialog v-model="confirmDeleteOpen" max-width="420">
     <v-card class="!rounded-xl">
-      <v-card-title class="font-bold">حذف آدرس</v-card-title>
+      <v-card-title>حذف آدرس</v-card-title>
       <v-card-text>
         آیا از حذف این آدرس مطمئن هستید؟
         <div class="text-sm text-gray-500 mt-2">توجه: اگر این آدرس در سفارشی استفاده شده باشد، امکان حذف آن وجود ندارد.</div>

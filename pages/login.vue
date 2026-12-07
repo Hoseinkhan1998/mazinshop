@@ -40,7 +40,7 @@ const devLogin = async (role: DevRole) => {
         <div class="absolute top-5 right-5 z-20">
           <router-link
             to="/"
-            class="cursor-pointer flex items-center justify-center !rounded-2xl px-5 py-2 gap-2 mybg border border-stone-200 hover:bg-stone-100 transition-all duration-300 text-stone-700">
+            class="cursor-pointer flex items-center justify-center !rounded-2xl px-5 py-2 gap-2 mybg border border-stone-200 transition-all duration-300 text-stone-700">
             <v-icon size="18">mdi-arrow-right</v-icon>
             <p class="text-xs font-bold">بازگشت به خانه</p>
           </router-link>
@@ -79,7 +79,7 @@ const devLogin = async (role: DevRole) => {
                 <v-icon size="32" color="primary">mdi-account-clock-outline</v-icon>
               </div>
               <p class="text-stone-600 font-medium mb-6 leading-8">ورود به حساب کاربری به‌زودی فعال می‌شود</p>
-              <v-btn to="/" color="primarymain" block height="48" class="!rounded-xl font-bold">بازگشت به صفحه اصلی</v-btn>
+              <v-btn to="/" color="primarymain" block height="48" class="!rounded-xl">بازگشت به صفحه اصلی</v-btn>
             </div>
 
           </div>

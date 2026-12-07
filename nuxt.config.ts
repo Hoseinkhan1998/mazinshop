@@ -1,5 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import tailwindcss from "@tailwindcss/vite";
+import { fileURLToPath } from "node:url";
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
@@ -8,6 +9,12 @@ export default defineNuxtConfig({
   app: {
     head: {
       link: [{ rel: "preload", as: "font", type: "font/woff", href: "/fonts/Sahel.woff", crossorigin: "" }],
+    },
+  },
+  // puts Vuetify's CSS into a cascade layer below Tailwind utilities
+  postcss: {
+    plugins: {
+      [fileURLToPath(new URL("./build/postcss-vuetify-layer.cjs", import.meta.url))]: {},
     },
   },
   vite: {

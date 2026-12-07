@@ -466,11 +466,11 @@ const confirmAndPay = () => {
               <div class="col-span-1 gap-2 flex justify-end items-center text-xs">
                 <div @click.stop="startEditAddress(addr)" class="cursor-pointer text-blue-600">
                   <v-icon>mdi-pencil</v-icon>
-                  <v-tooltip class="text-xs" activator="parent" location="bottom"> ویرایش آدرس</v-tooltip>
+                  <v-tooltip activator="parent" location="bottom"> ویرایش آدرس</v-tooltip>
                 </div>
                 <div class="cursor-pointer text-red-600" @click.stop="askDeleteAddress(addr.id)">
                   <v-icon>mdi-delete</v-icon>
-                  <v-tooltip class="text-xs" activator="parent" location="bottom"> حذف آدرس</v-tooltip>
+                  <v-tooltip activator="parent" location="bottom"> حذف آدرس</v-tooltip>
                 </div>
               </div>
             </div>
@@ -565,9 +565,9 @@ const confirmAndPay = () => {
               <div v-for="item in cartStore.items" :key="item.variantId" class="flex justify-between items-start gap-2 text-xs text-stone-600">
                 <div class="min-w-0">
                   <p class="font-bold truncate">{{ item.name }} × {{ formatNumber(item.quantity) }}</p>
-                  <p v-if="item.unitPrice < item.price" class="flex items-center gap-1 mt-0.5">
+                  <p v-if="item.unitPrice < item.price" class="flex items-center gap-1">
                     <span class="line-through text-stone-400">{{ formatNumber(item.price) }}</span>
-                    <span class="bg-red-500 text-white rounded-full px-2 py-0.5 text-[10px] leading-none whitespace-nowrap font-bold">{{ formatNumber(item.discountPercent) }}٪</span>
+                    <span class="bg-red-500 text-white rounded-full px-2 text-[10px] leading-none whitespace-nowrap font-bold">{{ formatNumber(item.discountPercent) }}٪</span>
                   </p>
                 </div>
                 <span class="font-bold whitespace-nowrap">{{ formatNumber(item.unitPrice * item.quantity) }} تومان</span>
@@ -606,9 +606,9 @@ const confirmAndPay = () => {
 
           <v-tooltip :disabled="!!selectedAddressId" location="top" text="هنوز هیچ آدرسی انتخاب نشده است">
             <template v-slot:activator="{ props }">
-              <div v-bind="props" class="flex justify-center items-center px-2 sm:px-10">
+              <div v-bind="props" class="flex justify-center items-center px-2">
                 <button
-                  class="!rounded-2xl !text-base sm:!text-lg !font-bold mybg hov w-full py-3 sm:py-2 elevation-0 transition-all duration-300"
+                  class="!rounded-2xl !text-base sm:!text-lg !font-bold mybg hov w-full py-3 elevation-0 transition-all duration-300"
                   :class="!selectedAddressId || cartStore.totalItems === 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer opacity-100'"
                   :disabled="!selectedAddressId || cartStore.totalItems === 0"
                   @click="confirmAndPay">
@@ -630,7 +630,7 @@ const confirmAndPay = () => {
   <!-- Confirm Delete Address -->
   <v-dialog v-model="confirmDeleteOpen" max-width="420">
     <v-card class="!rounded-xl">
-      <v-card-title class="font-bold">حذف آدرس</v-card-title>
+      <v-card-title>حذف آدرس</v-card-title>
       <v-card-text>
         آیا از حذف این آدرس مطمئن هستید؟
         <div class="text-sm text-gray-500 mt-2">توجه: اگر این آدرس در سفارشی استفاده شده باشد، امکان حذف آن وجود ندارد.</div>

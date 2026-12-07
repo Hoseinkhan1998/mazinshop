@@ -141,7 +141,7 @@ onUnmounted(() => {
 <template>
   <div ref="searchContainer" class="relative flex items-center w-full group">
     <!-- آیکون سرچ -->
-    <div class="absolute left-2 p-2 rounded-full hover:bg-stone-100 cursor-pointer transition-colors duration-200 z-10" @click="submitSearch">
+    <div class="absolute left-2 rounded-full hover:bg-stone-100 cursor-pointer transition-colors duration-200 z-10" @click="submitSearch">
       <v-icon class="text-stone-500">mdi-magnify</v-icon>
     </div>
 
@@ -151,7 +151,7 @@ onUnmounted(() => {
       @keyup.enter="submitSearch"
       type="text"
       placeholder="جستجو در محصولات، دسته‌ها و ..."
-      class="w-full bg-stone-50 border-0 ring-1 ring-stone-400 text-stone-700 placeholder-stone-400 !rounded-2xl px-4 py-3 pl-12 focus:ring-2 focus:ring-stone-500 focus:bg-white shadow-sm transition-all duration-300 ease-in-out outline-none text-sm font-medium" />
+      class="w-full border-0 ring-1 ring-stone-400 text-stone-700 placeholder-stone-400 !rounded-2xl px-4 py-3 pl-12 focus:ring-2 focus:ring-stone-500 shadow-sm transition-all duration-300 ease-in-out outline-none" />
 
     <!-- دراپ‌داون پیشنهادها -->
     <Transition name="fade-slide">
@@ -159,7 +159,7 @@ onUnmounted(() => {
         v-if="showSearchDropdown"
         class="absolute z-50 w-full bg-white border border-stone-100 rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] top-full mt-2 overflow-hidden flex flex-col">
         <!-- حالت در حال جستجو -->
-        <div v-if="searchLoading" class="p-4 flex items-center gap-3 text-stone-400 text-sm justify-center">
+        <div v-if="searchLoading" class="flex items-center gap-3 text-stone-400 text-sm justify-center">
           <v-progress-circular indeterminate color="grey" size="20" width="2" />
           <span>در حال جستجو...</span>
         </div>
@@ -181,7 +181,7 @@ onUnmounted(() => {
                 </span>
                 <span class="text-xs text-stone-500 flex items-center gap-1">
                   در دسته‌بندی
-                  <span class="text-stone-700 font-medium bg-stone-200 px-1.5 py-0.5 rounded">
+                  <span class="text-stone-700 font-medium bg-stone-200 rounded">
                     {{ s.typeName }}
                   </span>
                 </span>

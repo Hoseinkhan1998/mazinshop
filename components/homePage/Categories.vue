@@ -87,7 +87,7 @@ const categorySwiperOptions = {
       <!-- Right (Prev) -->
       <button
         ref="navPrevEl"
-        class="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center bg-white shadow-md hover:bg-neutral-50 transition-all"
+        class="absolute right-0 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center bg-white shadow-md transition-all"
         type="button"
         aria-label="قبلی">
         <v-icon>mdi-chevron-right</v-icon>
@@ -96,7 +96,7 @@ const categorySwiperOptions = {
       <!-- Left (Next) -->
       <button
         ref="navNextEl"
-        class="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center bg-white shadow-md hover:bg-neutral-50 transition-all"
+        class="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center bg-white shadow-md transition-all"
         type="button"
         aria-label="بعدی">
         <v-icon>mdi-chevron-left</v-icon>
@@ -110,7 +110,7 @@ const categorySwiperOptions = {
               <!-- ✅ لینک مستقیم به /products?type=id -->
               <NuxtLink :to="`/products?type=${t.id}`" class="w-full flex flex-col items-center group cursor-pointer">
                 <div
-                  class="w-[92px] sm:w-[104px] lg:w-[170px] aspect-square rounded-full overflow-hidden border-4 border-transparent group-hover:border-[#b69a78] transition-all p-1">
+                  class="w-[92px] sm:w-[104px] lg:w-[170px] aspect-square rounded-full overflow-hidden border-4 border-transparent group-hover:border-[#b69a78] transition-all">
                   <div class="w-full h-full rounded-full overflow-hidden bg-neutral-100">
                     <img
                       :src="(t as any).image_url || DEFAULT_TYPE_IMAGE"

@@ -46,10 +46,10 @@ const remove = async (id: number) => {
 </script>
 
 <template>
-  <div class="p-6">
+  <div>
     <h1 class="text-2xl font-bold mb-4">مدیریت نظرات کاربران</h1>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100">
       <div v-if="commentsStore.adminLoading" class="text-center py-8 text-gray-500 text-sm">در حال بارگذاری نظرات...</div>
 
       <div v-else-if="rows.length === 0" class="text-center py-8 text-gray-500 text-sm">نظری برای مدیریت وجود ندارد.</div>

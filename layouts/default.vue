@@ -16,7 +16,7 @@ import HeaderSearch from "~/components/HeaderSearch.vue";
 import { useDevLogin } from "~/composables/useDevLogin";
 
 const authStore = useAuthStore();
-const { toasts, trigger: showToast } = useToast();
+const { trigger: showToast } = useToast();
 const route = useRoute();
 
 // auth state is read from the client-only session, so gate it until mounted to keep the first client render identical to the SSR HTML (no hydration mismatch)
@@ -148,25 +148,27 @@ onUnmounted(() => {
   <v-app>
     <div class="relative min-h-screen flex flex-col">
       <header v-if="route.path !== '/login' && route.path !== '/information'" class="fixed w-full top-0 z-50 bg-stone-300/80 backdrop-blur-2xl transition-transform duration-300">
-        <nav class="container mx-auto px-4 sm:px-10 py-3 sm:py-4">
+        <nav class="container mx-auto px-4 py-3">
           <div class="grid grid-cols-12 items-center">
             <div class="col-span-7 sm:col-span-9 grid grid-cols-12 items-center">
               <NuxtLink to="/" class="text-xl col-span-4 sm:col-span-2 font-bold text-gray-800">
                 <img src="/images/logo.png" class="h-14 w-20" alt="" />
               </NuxtLink>
-              <div class="ms-2 sm:ms-5 col-span-8 sm:col-span-6 flex items-center gap-10">
+              <div class="ms-2 col-span-8 sm:col-span-6 flex items-center gap-10">
                 <HeaderSearch />
               </div>
             </div>
             <!-- name & shoppingcard -->
             <div class="flex items-center gap-2 sm:gap-3 col-span-5 sm:col-span-3 justify-end">
               <ClientOnly v-if="isLoggedIn">
-                <div class="dropdown dropdown-bottom">
-                  <div tabindex="0" role="button" class="flex items-center m-1 gap-2 py-1 border-2 border-neutral-400 border-solid rounded-lg px-2 sm:px-4 hov mybg">
+                <div class="relative group/menu">
+                  <div tabindex="0" role="button" class="flex items-center gap-2 py-1 border-2 border-neutral-400 border-solid rounded-lg px-2 hov mybg">
                     <v-icon class="text-white !text-2xl">mdi-account-circle</v-icon>
                     <p class="hidden sm:block truncate sm:max-w-40">{{ displayName }}</p>
                   </div>
-                  <ul tabindex="0" class="dropdown-content relative menu gap-3 bg-neutral-100 mt-3 rounded-box z-[1] w-48 !p-2 shadow-xl shadow-neutral-200">
+                  <ul
+                    tabindex="0"
+                    class="absolute top-full start-0 mt-3 w-48 flex flex-col gap-3 p-2 text-sm leading-[1.5] bg-neutral-100 rounded-lg shadow-xl shadow-neutral-200 z-[999] origin-top invisible opacity-[0] scale-95 transition-[opacity,scale,visibility] duration-200 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-focus-within/menu:scale-100">
                     <NuxtLink
                       v-if="isAdmin && $route.path !== '/editproduct'"
                       to="/editproduct"
@@ -221,7 +223,7 @@ onUnmounted(() => {
               <!-- ورود/خروج -->
               <ClientOnly>
                 <NuxtLink v-if="!isLoggedIn && devLoginEnabled" to="/login">
-                  <div class="bg-stone-600 !text-white rounded-lg hover:bg-stone-500 transition-all duration-150 px-3 sm:px-4 py-2 text-sm sm:text-base whitespace-nowrap">ورود / ثبت نام</div>
+                  <div class="bg-stone-600 !text-white rounded-lg hover:bg-stone-500 transition-all duration-150 px-3 py-2 text-sm sm:text-base whitespace-nowrap">ورود / ثبت نام</div>
                 </NuxtLink>
               </ClientOnly>
             </div>
@@ -258,13 +260,7 @@ onUnmounted(() => {
         </div>
       </main>
 
-      <TransitionGroup name="toast-slide" tag="div" class="toast toast-top toast-start z-[9999]" aria-live="polite">
-        <div v-for="t in toasts" :key="t.id" class="py-2 text-white px-6 max-w-[40vh] flex items-center gap-2 font-semibold" :class="['alert', t.type]">
-          <v-icon v-if="t.type === 'alert-error'" class="!text-2xl">mdi-alert</v-icon>
-          <v-icon v-if="t.type === 'alert-success'" class="!text-2xl">mdi-check-circle</v-icon>
-          <span>{{ t.message }}</span>
-        </div>
-      </TransitionGroup>
+      <LayoutToasts />
 
       <footer v-if="route.path !== '/login'" class="bg-neutral-900 text-white pt-10 pb-4 relative z-20">
         <div class="container mx-auto px-10">
@@ -303,10 +299,10 @@ onUnmounted(() => {
             <!-- ستون ۳: اطلاعات تماس -->
             <div>
               <h3 class="text-lg font-bold mb-4 text-white">ارتباط با ما</h3>
-              <ul class="space-y-4 text-sm text-gray-400">
+              <ul class="text-sm text-gray-400">
                 <li>
                   <a href="tel:09358203460" class="flex items-center gap-3 hover:text-white transition-colors group">
-                    <div class="bg-neutral-800 p-2 rounded-full group-hover:bg-primary transition-colors">
+                    <div class="bg-neutral-800 rounded-full group-hover:bg-primary transition-colors">
                       <v-icon size="small" color="white">mdi-phone</v-icon>
                     </div>
                     <span dir="ltr">0935 820 3460</span>
@@ -314,7 +310,7 @@ onUnmounted(() => {
                 </li>
                 <li>
                   <a href="https://wa.me/989358203460" target="_blank" class="flex items-center gap-3 hover:text-white transition-colors group">
-                    <div class="bg-neutral-800 p-2 rounded-full group-hover:bg-green-600 transition-colors">
+                    <div class="bg-neutral-800 rounded-full group-hover:bg-green-600 transition-colors">
                       <v-icon size="small" color="white">mdi-whatsapp</v-icon>
                     </div>
                     <span>واتساپ پشتیبانی</span>
@@ -322,14 +318,14 @@ onUnmounted(() => {
                 </li>
                 <li>
                   <a href="mailto:info@alishop.ir" class="flex items-center gap-3 hover:text-white transition-colors group">
-                    <div class="bg-neutral-800 p-2 rounded-full group-hover:bg-primary transition-colors">
+                    <div class="bg-neutral-800 rounded-full group-hover:bg-primary transition-colors">
                       <v-icon size="small" color="white">mdi-email</v-icon>
                     </div>
                     <span>info@alishop.ir</span>
                   </a>
                 </li>
                 <li class="flex items-start gap-3">
-                  <div class="bg-neutral-800 p-2 rounded-full mt-1">
+                  <div class="bg-neutral-800 rounded-full mt-1">
                     <v-icon size="small" color="white">mdi-map-marker</v-icon>
                   </div>
                   <span class="mt-2">تهران، میدان آزادی، خیابان آزادی، پلاک ۱۱۰</span>
@@ -346,10 +342,10 @@ onUnmounted(() => {
             <div>
               <h3 class="text-lg font-bold mb-4 text-white">نمادهای اعتماد</h3>
               <div class="flex flex-wrap gap-4">
-                <div class="bg-white/10 rounded-xl p-2 w-20 h-20 flex items-center justify-center cursor-pointer hover:bg-white/20 transition-all">
+                <div class="bg-white/10 rounded-xl w-20 h-20 flex items-center justify-center cursor-pointer hover:bg-white/20 transition-all">
                   <v-icon size="40" color="grey-lighten-1">mdi-shield-check</v-icon>
                 </div>
-                <div class="bg-white/10 rounded-xl p-2 w-20 h-20 flex items-center justify-center cursor-pointer hover:bg-white/20 transition-all">
+                <div class="bg-white/10 rounded-xl w-20 h-20 flex items-center justify-center cursor-pointer hover:bg-white/20 transition-all">
                   <v-icon size="40" color="grey-lighten-1">mdi-certificate</v-icon>
                 </div>
               </div>
@@ -403,7 +399,7 @@ onUnmounted(() => {
               </v-window>
             </v-card-text>
 
-            <v-btn color="blue-darken-1" variant="text" @click="closeProductDialog">
+            <v-btn color="primary" variant="text" @click="closeProductDialog">
               {{ productForVariantManagement ? "پایان و بستن" : "انصراف" }}
             </v-btn>
           </v-card>
@@ -415,7 +411,7 @@ onUnmounted(() => {
             <v-card-text><TypeManager /></v-card-text>
             <v-card-actions>
               <v-spacer></v-spacer>
-              <v-btn color="blue-darken-1" variant="text" @click="typesDialog = false">بستن</v-btn>
+              <v-btn color="primary" variant="text" @click="typesDialog = false">بستن</v-btn>
             </v-card-actions>
           </v-card>
         </v-dialog>
@@ -426,7 +422,7 @@ onUnmounted(() => {
             <v-card-text><AttributeManager /></v-card-text>
             <v-card-actions>
               <v-spacer></v-spacer>
-              <v-btn color="blue-darken-1" variant="text" @click="attributesDialog = false">بستن</v-btn>
+              <v-btn color="primary" variant="text" @click="attributesDialog = false">بستن</v-btn>
             </v-card-actions>
           </v-card>
         </v-dialog>
@@ -491,28 +487,6 @@ onUnmounted(() => {
 
 .hover-underline-animation.right:hover::after {
   transform-origin: bottom right;
-}
-.toast-slide-enter-active,
-.toast-slide-leave-active {
-  transition: all 0.5s ease-in-out;
-}
-.toast-slide-leave-active {
-  position: absolute;
-}
-.toast-slide-move {
-  transition: transform 0.4s ease;
-}
-
-.toast-slide-enter-from,
-.toast-slide-leave-to {
-  transform: translateX(100%);
-  opacity: 0;
-}
-
-.toast-slide-enter-to,
-.toast-slide-leave-from {
-  transform: translateX(0);
-  opacity: 1;
 }
 
 /* انیمیشن برای دراپ‌داون سرچ */

@@ -1,8 +1,8 @@
 <template>
   <div class="container mx-auto px-4 py-12 max-w-4xl">
-    <div v-if="pending" class="text-center py-20">در حال دریافت مقاله...</div>
+    <div v-if="pending" class="text-center">در حال دریافت مقاله...</div>
 
-    <div v-else-if="!article" class="text-center py-20 text-red-500">
+    <div v-else-if="!article" class="text-center text-red-500">
       <h1 class="text-2xl font-bold">مقاله مورد نظر یافت نشد!</h1>
       <NuxtLink to="/articles" class="text-blue-500 mt-4 block">بازگشت به وبلاگ</NuxtLink>
     </div>
@@ -11,7 +11,7 @@
       <div class="aspect-[21/9] w-full relative">
         <img :src="article.image_url || '/images/placeholder.jpg'" :alt="article.image_alt" class="w-full h-full object-cover" />
         <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end">
-          <div class="p-6 md:p-10 text-white">
+          <div class="text-white">
             <h1 class="text-3xl md:text-5xl font-extrabold leading-tight mb-4">
               {{ article.title }}
             </h1>
@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <div class="p-6 md:p-12">
+      <div>
         <div class="prose prose-lg max-w-none prose-img:rounded-xl prose-headings:text-gray-800 text-gray-600 leading-loose whitespace-pre-wrap" v-if="!isHtml(article.content)">
           {{ article.content }}
         </div>

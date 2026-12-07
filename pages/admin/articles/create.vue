@@ -2,7 +2,7 @@
   <div class=" px-4 max-w-3xl">
     <h1 class="text-3xl font-bold mb-8 text-gray-800">✍️ افزودن مقاله جدید</h1>
 
-    <form @submit.prevent="submitArticle" class="space-y-6 bg-white !p-6 rounded-xl shadow-sm border border-gray-100">
+    <form @submit.prevent="submitArticle" class="bg-white !p-6 rounded-xl shadow-sm border border-gray-100">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">عنوان مقاله</label>
@@ -19,7 +19,7 @@
           <input
             v-model="form.slug"
             type="text"
-            class="w-full px-4 py-2 border rounded-lg bg-gray-50 text-gray-600 ltr text-left"
+            class="w-full px-4 py-2 border rounded-lg text-gray-600 ltr text-left"
             placeholder="guide-buying-hiking-shoes"
             required />
           <p class="text-xs text-gray-400 mt-1">این قسمت در آدرس صفحه نمایش داده می‌شود (بهتر است انگلیسی باشد).</p>
@@ -37,10 +37,10 @@
               type="file"
               @change="handleFileChange"
               accept="image/*"
-              class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              class="block w-full text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-blue-50 hover:file:bg-blue-100" />
           </div>
         </div>
-        <input v-model="form.image_alt" type="text" class="w-full mt-3 px-4 py-2 border rounded-lg text-sm" placeholder="متن جایگزین تصویر (Alt Text) برای سئو" />
+        <input v-model="form.image_alt" type="text" class="w-full mt-3 px-4 py-2 border rounded-lg" placeholder="متن جایگزین تصویر (Alt Text) برای سئو" />
       </div>
 
       <div>
@@ -58,13 +58,13 @@
         <textarea
           v-model="form.content"
           rows="15"
-          class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-sans"
+          class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
           placeholder="متن مقاله خود را اینجا بنویسید. می‌توانید از تگ‌های HTML ساده مثل <h2>, <b>, <p> هم استفاده کنید."
           required></textarea>
       </div>
 
       <div class="flex justify-end gap-4 pt-4 border-t">
-        <button type="button" @click="$router.push('/admin')" class="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">انصراف</button>
+        <button type="button" @click="$router.push('/admin')" class="px-6 py-2 rounded-lg">انصراف</button>
         <button type="submit" :disabled="loading" class="px-8 py-2 !bg-blue-600 text-white rounded-lg hover:!bg-blue-700 transition flex items-center gap-2">
           <span v-if="loading">در حال ارسال...</span>
           <span v-else>انتشار مقاله</span>

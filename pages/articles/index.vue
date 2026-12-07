@@ -5,9 +5,9 @@
       <p class="text-gray-500 max-w-2xl mx-auto">جدیدترین اخبار، راهنمای خرید و مقالات تخصصی را در اینجا بخوانید.</p>
     </div>
 
-    <div v-if="store.loading" class="text-center py-20 text-gray-400">در حال بارگذاری مقالات...</div>
+    <div v-if="store.loading" class="text-center text-gray-400">در حال بارگذاری مقالات...</div>
 
-    <div v-else-if="store.articles.length === 0" class="text-center py-20 bg-gray-50 rounded-xl">
+    <div v-else-if="store.articles.length === 0" class="text-center bg-gray-50 rounded-xl">
       <p class="text-gray-500">هنوز مقاله‌ای منتشر نشده است.</p>
     </div>
 
@@ -20,7 +20,7 @@
             class="w-full h-full object-cover transform group-hover:scale-105 transition duration-500" />
         </NuxtLink>
 
-        <div class="p-6">
+        <div>
           <h2 class="text-xl font-bold text-gray-800 mb-3 group-hover:text-blue-600 transition">
             <NuxtLink :to="`/articles/${article.slug}`">
               {{ article.title }}

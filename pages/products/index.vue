@@ -516,7 +516,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="p-8">
+  <div>
     <div v-if="!firstLoadDone" class="w-full h-[80vh] flex items-center justify-center">
       <AppLoader />
     </div>
@@ -529,7 +529,7 @@ onUnmounted(() => {
             <v-icon size="30px">mdi-tune</v-icon>
             <p class="text-2xl font-semibold">فیلترها</p>
           </div>
-          <div class="space-y-6 border-2 border-neutral-200 shadow-lg shadow-stone-200 rounded-lg !p-2 bg-neutral-50">
+          <div class="border-2 border-neutral-200 shadow-lg shadow-stone-200 rounded-lg !p-2 bg-neutral-50">
             <!-- مرتب‌سازی (همیشه) -->
             <div class="grid grid-cols-3 items-center gap-2 text-sm">
               <!-- جدیدترین: فقط toggle -->
@@ -561,7 +561,7 @@ onUnmounted(() => {
             <div class="mt-3">
               <h2 class="text-base font-semibold mb-3">محدوده قیمت (تومان)</h2>
 
-              <div v-if="priceStats.max > 0" class="space-y-3 px-3">
+              <div v-if="priceStats.max > 0" class="px-3">
                 <!-- دو فیلد "از" و "تا" -->
                 <div class="flex flex-col gap-2 text-xs">
                   <div class="flex items-center gap-2">
@@ -644,7 +644,7 @@ onUnmounted(() => {
                             <input
                               type="checkbox"
                               :value="opt"
-                              class="checkbox me-2 !border-2 !p-[2px] !border-neutral-300 rounded-lg bg-indigo-500 checked:border-orange-500 checked:bg-orange-400 checked:text-orange-800"
+                              class="filter-checkbox me-2"
                               :checked="(selectedFilters[attr.name] || []).includes(opt)"
                               @change="(e: any) => toggleFilter(attr.name, opt, e.target.checked)" />
                             <span>{{ opt }}</span>
@@ -658,7 +658,7 @@ onUnmounted(() => {
                 <div
                   v-if="Object.values(selectedFilters).some((arr) => arr && arr.length > 0)"
                   class="flex justify-center transition-all duration-200 items-center border-2 border-dashed mt-3 border-neutral-300 rounded-lg hover:bg-neutral-300">
-                  <button class="text-sm" @click="selectedFilters = {}">پاک کردن تمام فیلتر ها</button>
+                  <button @click="selectedFilters = {}">پاک کردن تمام فیلتر ها</button>
                 </div>
               </template>
             </div>
@@ -680,10 +680,10 @@ onUnmounted(() => {
               v-for="product in shownProducts"
               :key="product.id"
               :to="`/products/${product.id}`"
-              class="card card-compact bg-base-100 shadow-lg hover:!shadow-3xl shadow-neutral-200 border-[1px] border-neutral-200 !rounded-lg transition-all duration-300 cursor-pointer group col-span-4 no-underline text-current relative overflow-hidden">
+              class="flex flex-col shadow-lg hover:!shadow-3xl shadow-neutral-200 border-[1px] border-neutral-200 !rounded-lg transition-all duration-300 cursor-pointer group col-span-4 no-underline text-current relative overflow-hidden">
               <div
                 class="absolute top-0 right-0 w-1/4 h-1/4 border-t-[2px] border-r-[2px] border-yellow-500 rounded-tr-lg group-hover:rounded-lg rounded-bl-lg pointer-events-none z-10 transition-all duration-500 ease-out group-hover:w-full group-hover:h-full"></div>
-              <figure class="h-[35vh] overflow-hidden relative rounded-t-lg">
+              <figure class="h-[35vh] overflow-hidden relative rounded-t-lg flex items-center justify-center">
                 <img
                   :src="product.image_urls?.[0] || '/placeholder.png'"
                   :alt="product.title"
@@ -716,7 +716,7 @@ onUnmounted(() => {
                 <div class="flex items-center gap-2 mt-1">
                   <span class="text-gray-500 text-xs"> دسته بندی: {{ getTypeName(product) }} </span>
                 </div>
-                <div class="card-actions justify-end items-center">
+                <div class="flex flex-wrap gap-2 justify-end items-center">
                   <template v-if="getCardPricing(product).isDiscounted">
                     <div class="flex flex-col items-end">
                       <span class="text-xs text-neutral-400 font-bold line-through"> {{ formatNumber(getCardPricing(product).oldPrice as number) }} تومان </span>
@@ -736,7 +736,7 @@ onUnmounted(() => {
                 class="absolute bottom-0 left-0 w-1/4 h-1/4 border-b-[2px] border-l-[2px] border-yellow-500 rounded-bl-lg rounded-tr-lg group-hover:rounded-lg pointer-events-none z-10 transition-all duration-500 ease-out group-hover:w-full group-hover:h-full"></div>
             </NuxtLink>
           </template>
-          <div v-else class="col-span-full text-center py-20 text-gray-500">
+          <div v-else class="col-span-full text-center text-gray-500">
             {{ hasSearch ? "محصولی مطابق جستجو یافت نشد." : "محصولی با این فیلترها پیدا نشد." }}
           </div>
         </div>
@@ -750,5 +750,45 @@ onUnmounted(() => {
   max-height: 200px;
   overflow-y: auto;
   padding-inline-end: 8px;
+}
+
+.filter-checkbox {
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 2px;
+  border: 2px solid oklch(87% 0 0);
+  border-radius: 8px;
+  cursor: pointer;
+  color: oklch(47% 0.157 37.304);
+  box-shadow: 0 1px oklch(0% 0 0 / 0.1) inset;
+  transition: box-shadow 0.2s;
+}
+.filter-checkbox::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: currentColor;
+  opacity: 0;
+  rotate: 45deg;
+  clip-path: polygon(20% 100%, 20% 80%, 50% 80%, 50% 80%, 70% 80%, 70% 100%);
+  transition:
+    clip-path 0.3s 0.1s,
+    opacity 0.1s 0.1s;
+}
+.filter-checkbox:checked {
+  box-shadow: 0 1px oklch(0% 0 0 / 0.1);
+}
+.filter-checkbox:checked::before {
+  opacity: 1;
+  clip-path: polygon(20% 100%, 20% 80%, 50% 80%, 50% 0%, 70% 0%, 70% 100%);
+}
+.filter-checkbox:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 </style>

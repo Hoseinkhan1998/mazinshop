@@ -561,7 +561,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
       <v-alert type="error" prominent>{{ errorMessage }}</v-alert>
     </div>
     <div v-else-if="product">
-      <div class="grid grid-cols-12 px-4 lg:px-16 gap-y-12 lg:gap-x-12 py-8 relative">
+      <div class="grid grid-cols-12 px-4 gap-y-12 lg:gap-x-12 py-8 relative">
         <!-- product image -->
         <div class="col-span-4">
           <div class="sticky top-28 transition-all duration-300">
@@ -593,7 +593,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
           <div class="pb-4">
             <div class="flex items-center gap-3 mb-3">
               <span v-if="productType" class="bg-blue-50 text-blue-700 text-xs font-semibold px-3 py-1 rounded-full"> دسته بندی: {{ productType.typename }} </span>
-              <span class="bg-gray-100 text-gray-500 text-xs font-mono px-2 py-1 rounded"> شناسه: {{ product.product_code }} </span>
+              <span class="bg-gray-100 text-gray-500 text-xs px-2 py-1 rounded"> شناسه: {{ product.product_code }} </span>
             </div>
 
             <h1 class="text-xl font-semibold text-gray-900 leading-tight mb-6 tracking-tight">
@@ -612,8 +612,8 @@ const deleteComment = async (comment: CommentWithMeta) => {
                     selectedOptions[attribute.name] = val;
                     handleOptionChange();
                   "
-                  class="min-w-[3.5rem] px-4 py-1 text-sm !text-neutral-500 font-semibold border border-solid border-neutral-800 hover:scale-105 rounded-lg transition-all duration-200 flex items-center justify-center"
-                  :class="selectedOptions[attribute.name] === val ? 'mybg !text-white shadow-sm' : 'border-gray-100 text-white hover:border-gray-300 hover:bg-gray-100'">
+                  class="min-w-[3.5rem] px-4 py-1 !text-neutral-500 border border-solid border-neutral-800 hover:scale-105 rounded-lg transition-all duration-200 flex items-center justify-center"
+                  :class="selectedOptions[attribute.name] === val ? 'mybg !text-white shadow-sm' : 'border-gray-100 text-white hover:border-gray-300'">
                   {{ val }}
                 </button>
               </div>
@@ -645,7 +645,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
                 فقط {{ formatNumber(selectedVariant.stock_quantity) }} عدد در انبار باقیست
               </div>
               <div v-if="existingCartItemForSelectedVariant && existingCartItemForSelectedVariant.quantity > 0" class="text-[10px] font-bold text-blue-600 flex items-center gap-1">
-                <v-icon size="14" color="blue">mdi-cart-check</v-icon>
+                <v-icon size="14" color="primary">mdi-cart-check</v-icon>
                 {{ formatNumber(existingCartItemForSelectedVariant.quantity) }} عدد در سبد خرید شماست
               </div>
             </div>
@@ -681,7 +681,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
             <div v-if="!isInvalidCombination" class="flex flex-col gap-3">
               <div class="flex items-center gap-2">
                 <!-- Minimal Quantity Selector -->
-                <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100 p-1">
+                <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100">
                   <v-btn icon variant="text" size="32" @click="decrement" :disabled="quantity <= 1">
                     <v-icon size="18">mdi-minus</v-icon>
                   </v-btn>
@@ -737,8 +737,8 @@ const deleteComment = async (comment: CommentWithMeta) => {
               {{ product.description || "توضیحاتی برای این محصول ارائه نشده است." }}
             </div>
           </div>
-          <section id="comments" class="mt-8 px-4 lg:px-16 pb-12">
-            <div class="rounded-2xl p-6 space-y-6">
+          <section id="comments" class="mt-8 px-4 pb-12">
+            <div class="rounded-2xl">
               <!-- هدر -->
               <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
@@ -749,14 +749,14 @@ const deleteComment = async (comment: CommentWithMeta) => {
               </div>
 
               <!-- فرم ثبت نظر -->
-              <div class="rounded-xl p-4 bg-gray-50/60">
-                <div v-if="authStore.isLoggedIn" class="space-y-3">
+              <div class="rounded-xl bg-gray-50/60">
+                <div v-if="authStore.isLoggedIn">
                   <div v-if="replyingTo" class="flex items-center justify-between text-xs bg-blue-50 text-blue-800 px-3 py-2 rounded-lg mb-2">
                     <span>
                       در حال پاسخ به نظر
                       {{ replyingTo.user_full_name || "کاربر" }}
                     </span>
-                    <button class="text-[11px] underline" @click="replyingTo = null">لغو پاسخ</button>
+                    <button class="underline" @click="replyingTo = null">لغو پاسخ</button>
                   </div>
 
                   <v-textarea
@@ -800,7 +800,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
               <div v-else class="divide-y divide-gray-100">
                 <!-- کامنت‌های والد -->
                 <div v-for="comment in topLevelComments" :key="comment.id" class="py-5">
-                  <div class="rounded-2xl bg-white px-4 sm:px-5 py-4 shadow-sm border border-gray-100">
+                  <div class="rounded-2xl bg-white px-4 py-4 shadow-sm border border-gray-100">
                     <!-- هدر -->
                     <div class="flex items-center justify-between gap-2 mb-2">
                       <div class="flex items-center gap-2">
@@ -834,28 +834,28 @@ const deleteComment = async (comment: CommentWithMeta) => {
 
                     <!-- اکشن‌ها -->
                     <div class="mt-3 flex items-center gap-3 text-xs">
-                      <button class="flex items-center gap-1 text-gray-500 hover:text-primary-600" @click="toggleLike(comment)">
+                      <button class="flex items-center gap-1" @click="toggleLike(comment)">
                         <v-icon size="18" :color="comment.my_vote === 1 ? 'primary' : undefined">
                           {{ comment.my_vote === 1 ? "mdi-thumb-up" : "mdi-thumb-up-outline" }}
                         </v-icon>
                         <span>{{ formatNumber(comment.like_count) }}</span>
                       </button>
 
-                      <button class="flex items-center gap-1 text-gray-500 hover:text-red-500" @click="toggleDislike(comment)">
+                      <button class="flex items-center gap-1" @click="toggleDislike(comment)">
                         <v-icon size="18" :color="comment.my_vote === -1 ? 'red' : undefined">
                           {{ comment.my_vote === -1 ? "mdi-thumb-down" : "mdi-thumb-down-outline" }}
                         </v-icon>
                         <span>{{ formatNumber(comment.dislike_count) }}</span>
                       </button>
 
-                      <button class="flex items-center gap-1 text-gray-500 hover:text-primary" @click="startReply(comment)">
+                      <button class="flex items-center gap-1 hover:text-primary" @click="startReply(comment)">
                         <v-icon size="18">mdi-reply</v-icon>
                         <span>پاسخ</span>
                       </button>
                     </div>
 
                     <!-- ریپلای‌ها -->
-                    <div v-if="getReplies(comment.id).length" class="mt-4 ms-4 ps-4 border-s-2 border-gray-100 space-y-3">
+                    <div v-if="getReplies(comment.id).length" class="mt-4 ms-4 ps-4 border-s-2 border-gray-100">
                       <div v-for="reply in getReplies(comment.id)" :key="reply.id" class="rounded-xl bg-gray-50 px-4 py-3 border border-gray-100">
                         <div class="flex items-center justify-between gap-2 mb-1">
                           <div class="flex items-center gap-2">
@@ -882,14 +882,14 @@ const deleteComment = async (comment: CommentWithMeta) => {
                         </p>
                         <!-- اکشن‌های ریپلای: فقط لایک/دیس‌لایک -->
                         <div class="mt-2 flex items-center gap-3 text-xs">
-                          <button class="flex items-center gap-1 text-gray-500 hover:text-primary-600" @click="toggleLike(reply)">
+                          <button class="flex items-center gap-1" @click="toggleLike(reply)">
                             <v-icon size="18" :color="reply.my_vote === 1 ? 'primary' : undefined">
                               {{ reply.my_vote === 1 ? "mdi-thumb-up" : "mdi-thumb-up-outline" }}
                             </v-icon>
                             <span>{{ formatNumber(reply.like_count) }}</span>
                           </button>
 
-                          <button class="flex items-center gap-1 text-gray-500 hover:text-red-500" @click="toggleDislike(reply)">
+                          <button class="flex items-center gap-1" @click="toggleDislike(reply)">
                             <v-icon size="18" :color="reply.my_vote === -1 ? 'red' : undefined">
                               {{ reply.my_vote === -1 ? "mdi-thumb-down" : "mdi-thumb-down-outline" }}
                             </v-icon>
@@ -906,8 +906,8 @@ const deleteComment = async (comment: CommentWithMeta) => {
             <!-- دیالوگ لاگین -->
             <v-dialog v-model="loginDialog" max-width="420">
               <v-card>
-                <v-card-title class="text-base font-bold">ورود به حساب کاربری</v-card-title>
-                <v-card-text class="text-sm text-gray-600"> برای ثبت نظر و استفاده از امکانات کامل، لطفاً ابتدا وارد حساب کاربری خود شوید. </v-card-text>
+                <v-card-title>ورود به حساب کاربری</v-card-title>
+                <v-card-text class="text-gray-600"> برای ثبت نظر و استفاده از امکانات کامل، لطفاً ابتدا وارد حساب کاربری خود شوید. </v-card-text>
                 <v-card-actions class="justify-end gap-2">
                   <v-btn variant="text" size="small" @click="loginDialog = false">بستن</v-btn>
                   <v-btn color="primary" size="small" @click="handleLoginRedirect"> رفتن به صفحه ورود </v-btn>
@@ -953,7 +953,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
             <div v-if="!isInvalidCombination" class="flex flex-col gap-3">
               <div class="flex items-center gap-2">
                 <!-- Minimal Quantity Selector -->
-                <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100 p-1">
+                <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100">
                   <v-btn icon variant="text" size="32" @click="decrement" :disabled="quantity <= 1">
                     <v-icon size="18">mdi-minus</v-icon>
                   </v-btn>
@@ -992,7 +992,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
                 <div
                   v-if="existingCartItemForSelectedVariant && existingCartItemForSelectedVariant.quantity > 0"
                   class="text-[10px] font-bold text-blue-600 flex items-center gap-1">
-                  <v-icon size="14" color="blue">mdi-cart-check</v-icon>
+                  <v-icon size="14" color="primary">mdi-cart-check</v-icon>
                   {{ formatNumber(existingCartItemForSelectedVariant.quantity) }} عدد در سبد خرید شماست
                 </div>
               </div>
@@ -1010,7 +1010,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
       </div>
 
       <!-- Trust Badges -->
-      <div class="mt-12 border-t border-gray-100 pt-10 pb-6 px-4 lg:px-16">
+      <div class="mt-12 border-t border-gray-100 pt-10 pb-6 px-4">
         <div class="grid grid-cols-2 md:grid-cols-5 gap-8">
           <div class="flex flex-col items-center text-center gap-3 group">
             <v-icon size="40" color="grey-darken-1" class="group-hover:text-primary transition-colors">mdi-shield-star-outline</v-icon>
@@ -1039,8 +1039,8 @@ const deleteComment = async (comment: CommentWithMeta) => {
 
     <!-- Fullscreen Gallery -->
     <v-dialog v-model="galleryOpen" fullscreen transition="dialog-bottom-transition" class="z-[9999]">
-      <v-card class="!bg-black/80 h-full relative !rounded-none flex !px-5 flex-col">
-        <v-btn icon variant="text" class="absolute top-4 left-4 z-50 text-white !bg-black/100 hover:bg-black/40" @click="galleryOpen = false">
+      <v-card class="!bg-black/80 h-full relative !rounded-none !px-5">
+        <v-btn icon variant="text" class="top-4 left-4 z-50 text-white !bg-black/100" @click="galleryOpen = false">
           <v-icon size="32">mdi-close</v-icon>
         </v-btn>
 

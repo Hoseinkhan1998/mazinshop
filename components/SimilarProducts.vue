@@ -136,7 +136,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="mt-6 px-4 lg:px-16">
+  <section class="mt-6 px-4">
     <div class="flex items-center justify-between mb-3">
       <div class="flex items-center gap-2">
         <v-icon color="primary" size="30">mdi-sparkles</v-icon>
@@ -145,7 +145,7 @@ onMounted(async () => {
       <!-- <span v-if="similarProducts.length" class="text-[11px] text-gray-400"> {{ formatNumber(similarProducts.length) }} پیشنهاد </span> -->
     </div>
 
-    <div v-if="similarProducts.length === 0" class="text-xs text-gray-400 bg-gray-50 border border-dashed border-gray-200 rounded-xl p-4"> فعلاً محصول مشابهی برای نمایش نداریم. </div>
+    <div v-if="similarProducts.length === 0" class="text-xs text-gray-400 bg-gray-50 border border-dashed border-gray-200 rounded-xl"> فعلاً محصول مشابهی برای نمایش نداریم. </div>
 
     <v-slide-group v-else show-arrows class="py-2">
       <v-slide-group-item v-for="p in similarProducts" :key="p.id">

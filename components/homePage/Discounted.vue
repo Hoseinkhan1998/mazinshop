@@ -119,10 +119,10 @@ watch(
 </script>
 
 <template>
-  <section v-if="hasDiscounted" class="bg-white px-6 lg:px-16 py-6">
+  <section v-if="hasDiscounted" class="bg-white px-6 py-6">
     <div class="max-w-7xl mx-auto" dir="rtl">
       <!-- Header -->
-      <div class="relative overflow-hidden rounded-[28px] border border-neutral-100 bg-gradient-to-l from-white/60 via-white to-black !p-3 sm:p-8 mb-8">
+      <div class="relative overflow-hidden rounded-[28px] border border-neutral-100 bg-gradient-to-l from-white/60 via-white to-black !p-3 mb-8">
         <div class="absolute -left-10 -top-10 w-40 h-40 rounded-full bg-[#b69a78]/15 blur-2xl"></div>
         <div class="absolute -right-10 -bottom-10 w-40 h-40 rounded-full bg-black/5 blur-2xl"></div>
 
@@ -161,7 +161,7 @@ watch(
 
             <button
               type="button"
-              class="ml-2 px-5 h-11 select-none rounded-full bg-neutral-900 text-white font-bold text-sm hover:bg-[#b69a78] transition-all flex items-center gap-2"
+              class="ml-2 px-5 h-11 select-none rounded-full text-white transition-all flex items-center gap-2"
               @click="router.push('/products?discounted=1')">
               مشاهده همه
               <v-icon size="18">mdi-arrow-left</v-icon>
@@ -174,7 +174,7 @@ watch(
       <div v-if="pending" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div v-for="i in 4" :key="i" class="rounded-[28px] overflow-hidden border border-neutral-100 bg-white">
           <div class="h-[240px] bg-neutral-200 animate-pulse"></div>
-          <div class="p-5 space-y-3">
+          <div>
             <div class="h-4 bg-neutral-200 rounded animate-pulse"></div>
             <div class="h-4 bg-neutral-200 rounded w-2/3 animate-pulse"></div>
             <div class="h-6 bg-neutral-200 rounded w-1/2 animate-pulse"></div>

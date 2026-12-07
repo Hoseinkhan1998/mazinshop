@@ -1,5 +1,7 @@
+/* base < Vuetify < Tailwind utilities. Must come before the Tailwind import.
+   Vuetify's CSS is put into the `vuetify` layer by build/postcss-vuetify-layer.cjs. */
+@layer theme, base, vuetify, components, utilities;
 @import "tailwindcss";
-@plugin "daisyui";
 
 /* ---------- Design tokens (see DESIGN.md) ----------
    Colours must stay identical to theme/colors.ts (tests/theme.test.ts). */
@@ -21,7 +23,7 @@
   --color-warning: #b45309;
   --color-info: #1d4ed8;
 
-  --font-sans: "Sahel", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Sahel", sans-serif; /* same fallback as before for glyphs Sahel lacks */
 
   --radius-control: 0.5rem; /* 8px: buttons, chips */
   --radius-input: 0.75rem; /* 12px: inputs, small cards */
@@ -74,12 +76,24 @@
   font-display: swap;
 }
 
-* {
-  font-family: "Sahel", sans-serif;
-}
-
 /* ---------- Layout and typography helpers ---------- */
 @layer components {
+  /* every element, including Vuetify components and teleported overlays.
+     MDI icons keep their font because it is set on ::before, which `*` does not match. */
+  * {
+    font-family: var(--font-sans);
+  }
+
+  /* button defaults: 8px radius, normal letter spacing (rounded="…" props and utilities still win) */
+  .v-btn {
+    letter-spacing: normal;
+    text-indent: 0;
+  }
+  /* tabs are buttons too and stay square */
+  .v-btn:not(.v-btn--icon):not(.v-tab) {
+    border-radius: var(--radius-control);
+  }
+
   .page-container {
     width: 100%;
     max-width: 80rem;

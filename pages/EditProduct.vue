@@ -96,11 +96,11 @@ const confirmDelete = async () => {
               </div>
             </div>
 
-            <div class="p-4 flex flex-col flex-grow">
+            <div class="flex flex-col flex-grow">
               <h2 class="text-xl font-semibold mb-2 truncate">{{ product.title }}</h2>
               <p class="text-gray-500 text-sm mb-4">تعداد نسخه‌ها: {{ product.product_variants.length }}</p>
               <div class="flex-grow"></div>
-              <div class="flex justify-end space-x-2 mt-4">
+              <div class="flex justify-end mt-4">
                 <v-btn size="small" color="error" variant="tonal" @click="openDeleteDialog(product)">حذف</v-btn>
                 <v-btn size="small" color="primary" variant="flat" @click="openEditDialog(product)">مدیریت</v-btn>
               </div>
@@ -126,7 +126,7 @@ const confirmDelete = async () => {
           </v-window>
 
           <v-card-actions class="bg-grey-lighten-4">
-            <v-btn color="blue-darken-1" variant="text" class=" font-semibold" @click="closeEditDialog">بستن</v-btn>
+            <v-btn color="primary" variant="text" @click="closeEditDialog">بستن</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>

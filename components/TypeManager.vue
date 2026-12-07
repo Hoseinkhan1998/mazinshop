@@ -475,7 +475,7 @@ const removeHeroImage = () => {
   <div class="!p-3">
     <div class="!p-3 !rounded-xl border-2 border-primarymain border-dashed">
       <p class="text-xl font-semibold mb-3">مدیریت تایپ‌ها و ویژگی‌ها</p>
-      <div class="p-4 border rounded-lg">
+      <div class="border rounded-lg">
         <h4 class="font-semibold mb-4">{{ isEditMode ? `ویرایش نوع: ${editingType?.typename}` : "افزودن نوع جدید" }}</h4>
         <v-text-field rounded="lg" v-model="typeName" label="نام نوع" variant="outlined" density="compact" class="mb-4" hide-details></v-text-field>
         <!-- ✅ انتخاب/پیش‌نمایش تصویر دسته -->
@@ -489,7 +489,7 @@ const removeHeroImage = () => {
                 v-if="hasAnyRealImage"
                 type="button"
                 @click="clearSelectedImage"
-                class="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition"
+                class="absolute top-1 right-1 w-7 h-7 rounded-full text-white flex items-center justify-center transition"
                 aria-label="حذف تصویر">
                 ✕
               </button>
@@ -525,7 +525,7 @@ const removeHeroImage = () => {
 
         <v-checkbox v-model="showOnHome" label="انتخاب برای نمایش در صفحه اول (Hero)" density="compact" class="mt-2"></v-checkbox>
 
-        <div v-if="showOnHome" class="mt-3 border rounded-lg p-3">
+        <div v-if="showOnHome" class="mt-3 border rounded-lg">
           <p class="font-semibold mb-3">تنظیمات Hero برای این دسته‌بندی</p>
 
           <v-text-field rounded="lg" v-model="heroTitle" label="عنوان اصلی Hero" variant="outlined" density="compact" class="mb-3" hide-details />
@@ -541,7 +541,7 @@ const removeHeroImage = () => {
             <img :src="heroImagePreview" class="w-full h-[180px] object-cover" />
             <button
               type="button"
-              class="absolute top-2 left-2 bg-black/60 text-white rounded-full w-8 h-8 flex items-center justify-center"
+              class="absolute top-2 left-2 text-white rounded-full w-8 h-8 flex items-center justify-center"
               @click="removeHeroImage"
               aria-label="حذف تصویر">
               ✕
@@ -551,7 +551,7 @@ const removeHeroImage = () => {
           <button
             v-else
             type="button"
-            class="w-full h-[180px] rounded-xl border-2 border-dashed flex items-center justify-center hover:bg-neutral-50 transition"
+            class="w-full h-[180px] rounded-xl border-2 border-dashed flex items-center justify-center transition"
             @click="pickHeroImage">
             انتخاب تصویر Hero
           </button>
@@ -575,7 +575,7 @@ const removeHeroImage = () => {
               </v-avatar>
             </template>
 
-            <v-list-item-title class="flex items-center gap-2 font-semibold">
+            <v-list-item-title class="flex items-center gap-2">
               <span>{{ type.typename }}</span>
 
               <!-- Badge Hero -->
