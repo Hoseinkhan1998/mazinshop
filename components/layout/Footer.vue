@@ -44,15 +44,15 @@ const visibleTypes = useVisibleTypes();
           <h3 class="text-lg font-bold mb-4 text-white">ارتباط با ما</h3>
           <ul class="text-sm text-gray-400">
             <li>
-              <a href="tel:09358203460" class="flex items-center gap-3 hover:text-white transition-colors group">
+              <a class="flex items-center gap-3 hover:text-white transition-colors group">
                 <div class="bg-neutral-800 rounded-full group-hover:bg-primary transition-colors">
                   <v-icon size="small" color="white">mdi-phone</v-icon>
                 </div>
-                <span dir="ltr">0935 820 3460</span>
+                <span dir="ltr">------</span>
               </a>
             </li>
             <li>
-              <a href="https://wa.me/989358203460" target="_blank" class="flex items-center gap-3 hover:text-white transition-colors group">
+              <a target="_blank" class="flex items-center gap-3 hover:text-white transition-colors group">
                 <div class="bg-neutral-800 rounded-full group-hover:bg-green-600 transition-colors">
                   <v-icon size="small" color="white">mdi-whatsapp</v-icon>
                 </div>
