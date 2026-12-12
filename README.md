@@ -64,3 +64,7 @@ SMS/OTP login has been removed. Real customer authentication will be designed la
 
 ## Deployment (Vercel)
 Set the four Supabase variables in the Vercel project. Do **not** set `DEV_LOGIN`. Database changes (schema, RLS, storage policies) are applied directly in Supabase, not by this repo's build.
+
+## Business information
+
+Contact details, shipping, payment methods and the eNAMAD badge live in `config/business.ts`. Leave unknown values empty: the UI hides them (development shows a list of what is missing in the footer). When the text of a policy page changes, update `POLICY_UPDATED` in `config/sitePages.ts`.
