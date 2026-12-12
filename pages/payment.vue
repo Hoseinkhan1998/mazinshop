@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { business } from "~/config/business";
-import { POLICY_UPDATED, REFUND_TIME } from "~/config/sitePages";
+import { PAYMENT_NOTICE, POLICY_UPDATED, REFUND_TIME } from "~/config/sitePages";
 
 definePageMeta({ ownContainer: true });
 useSeoMeta({
@@ -21,14 +21,13 @@ const toc = [
   <InfoPolicyPage title="شیوه و شرایط پرداخت" :updated="POLICY_UPDATED" :toc="toc">
     <section id="methods">
       <h2>روش پرداخت</h2>
-      <p>در حال حاضر درگاه پرداخت اینترنتی روی سایت فعال نیست.</p>
+      <p>{{ PAYMENT_NOTICE }}</p>
       <template v-if="methods.length">
         <p>روش‌های پرداخت:</p>
         <ul>
           <li v-for="method in methods" :key="method">{{ method }}</li>
         </ul>
       </template>
-      <p v-else>روش پرداخت پیش از نهایی شدن سفارش به شما اعلام می‌شود.</p>
       <p v-if="cashOnDelivery">امکان پرداخت در محل هنگام تحویل کالا فراهم است.</p>
     </section>
 

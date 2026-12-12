@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { business } from "~/config/business";
-import { REFUND_TIME, COMPLAINT_RESPONSE_TIME } from "~/config/sitePages";
+import { PAYMENT_NOTICE, REFUND_TIME, COMPLAINT_RESPONSE_TIME } from "~/config/sitePages";
 
 definePageMeta({ ownContainer: true });
 useSeoMeta({
@@ -11,20 +11,20 @@ useSeoMeta({
 const items = [
   {
     q: "چطور سفارش بدهم؟",
-    a: "کالا را انتخاب کنید و به سبد خرید اضافه کنید. ثبت نهایی سفارش و پرداخت اینترنتی فعلاً روی سایت فعال نیست؛ سفارش از راه‌های تماس با ما هماهنگ می‌شود.",
+    a: "کالا را انتخاب کنید و به سبد خرید اضافه کنید. ثبت سفارش و پرداخت اینترنتی هنوز روی سایت فعال نیست؛ برای خرید با شماره‌ی " + business.mobile + " تماس بگیرید.",
     to: "/shopping-guide",
     link: "راهنمای خرید",
   },
   { q: "برای دیدن کالاها و سبد خرید باید ثبت‌نام کنم؟", a: "خیر. بدون حساب کاربری می‌توانید کالاها را ببینید و به سبد اضافه کنید.", to: "/privacy", link: "حریم خصوصی" },
   {
     q: "هزینه و زمان ارسال چقدر است؟",
-    a: [business.shipping.cost && `هزینه‌ی ارسال: ${business.shipping.cost}.`, business.shipping.deliveryTime && `زمان تحویل: ${business.shipping.deliveryTime}.`].filter(Boolean).join(" ") || "هزینه و زمان ارسال پیش از نهایی شدن سفارش به شما اعلام می‌شود.",
+    a: [business.shipping.methods.length && `ارسال با ${business.shipping.methods.join("، ")}.`, business.shipping.cost && `هزینه‌ی ارسال ${business.shipping.cost} است.`, business.shipping.deliveryTime && `زمان تحویل: ${business.shipping.deliveryTime}.`].filter(Boolean).join(" ") || "هزینه و زمان ارسال پیش از نهایی شدن سفارش به شما اعلام می‌شود.",
     to: "/shipping",
     link: "شیوه ارسال",
   },
   {
     q: "چطور پرداخت کنم؟",
-    a: business.payment.methods.length ? `روش‌های پرداخت: ${business.payment.methods.join("، ")}.` : "درگاه پرداخت اینترنتی فعلاً فعال نیست و روش پرداخت پیش از نهایی شدن سفارش به شما اعلام می‌شود.",
+    a: business.payment.methods.length ? `روش‌های پرداخت: ${business.payment.methods.join("، ")}.` : PAYMENT_NOTICE,
     to: "/payment",
     link: "شیوه و شرایط پرداخت",
   },

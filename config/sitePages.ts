@@ -23,6 +23,9 @@ export const companyPages: SitePage[] = [
 /** Change this date whenever the text of a policy page changes. */
 export const POLICY_UPDATED = "2026-12-12";
 
+/** The gateway is not connected yet; used by every page that talks about paying. */
+export const PAYMENT_NOTICE = "درگاه پرداخت اینترنتی هنوز روی سایت فعال نیست و به‌زودی فعال می‌شود. تا آن زمان، روش پرداخت هنگام تأیید سفارش با شما هماهنگ می‌شود.";
+
 /** Proposals waiting for the owner's approval. */
 export const REFUND_TIME = "حداکثر ۳ روز کاری";
 export const COMPLAINT_RESPONSE_TIME = "حداکثر ۳ روز کاری";

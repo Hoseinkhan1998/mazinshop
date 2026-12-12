@@ -34,7 +34,10 @@ const toc = [
 
     <section id="order">
       <h2>نهایی کردن سفارش</h2>
-      <p>ثبت نهایی سفارش و پرداخت اینترنتی در حال حاضر روی سایت فعال نیست. برای خرید، نام کالاها، تنوع و تعداد را از راه‌های صفحه‌ی <NuxtLink to="/contactus">تماس با ما</NuxtLink> برای ما بفرستید.</p>
+      <p>
+        ثبت سفارش و پرداخت اینترنتی هنوز روی سایت فعال نیست. برای خرید، نام کالاها، تنوع و تعداد را با شماره‌ی <a :href="`tel:${business.mobile}`" dir="ltr">{{ business.mobile }}</a> ({{ business.workingHours }}) یا از راه‌های صفحه‌ی
+        <NuxtLink to="/contactus">تماس با ما</NuxtLink> به ما اطلاع دهید.
+      </p>
       <p>پیش از نهایی شدن سفارش، مبلغ کالا، <NuxtLink to="/shipping">هزینه و شیوه‌ی ارسال</NuxtLink> و <NuxtLink to="/payment">روش پرداخت</NuxtLink> به شما اعلام می‌شود. سفارش پس از تأیید فروشگاه قطعی است.</p>
     </section>
 
