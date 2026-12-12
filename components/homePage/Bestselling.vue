@@ -203,7 +203,7 @@ onMounted(async () => {
         <button
           type="button"
           class="sm:hidden mt-6 w-full h-12 rounded-full text-white transition-all flex items-center justify-center gap-2"
-          @click="router.push('/products?sort=bestselling')">
+          @click="router.push('/products')">
           مشاهده همه
           <v-icon size="18">mdi-arrow-left</v-icon>
         </button>

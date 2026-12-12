@@ -1,7 +1,7 @@
 // server/api/products.get.ts
 import { getQuery, createError } from "h3";
 import { getAdminClient } from "~/server/utils/supabaseAdmin";
-import { getMinEffectivePrice, variantsInPriceRange, getEffectivePrice } from "~/utils/pricing";
+import { getCardPrice, getMinEffectivePrice, variantsInPriceRange, getEffectivePrice } from "~/utils/pricing";
 
 type SortMode = "newest" | "priceAsc" | "priceDesc";
 
@@ -211,6 +211,16 @@ export default defineEventHandler(async (event) => {
   const limit = Math.min(parseInt((query.limit as string) || "50", 10) || 50, 100);
   const offset = Math.max(parseInt((query.offset as string) || "0", 10) || 0, 0);
 
+  // same rule as the discount badge on the card
+  const discountedOnly = query.discounted === "1";
+  const onlyDiscounted = (products: DbProduct[]) =>
+    discountedOnly
+      ? products.filter((p) => {
+          const card = getCardPrice(p.product_variants);
+          return !!card?.isDiscounted && !card.outOfStock;
+        })
+      : products;
+
   // ---------------------------
   // A) حالت سرچ: Generator دقیق قدیمی
   // ---------------------------
@@ -267,7 +277,7 @@ export default defineEventHandler(async (event) => {
     const baseStats = calcStats(generated);
 
     // اعمال price filter (اگر اعمال شده باشد)
-    let finalList = filterByPriceRange(generated, Number.isFinite(minPrice as any) ? minPrice : null, Number.isFinite(maxPrice as any) ? maxPrice : null);
+    let finalList = filterByPriceRange(onlyDiscounted(generated), Number.isFinite(minPrice as any) ? minPrice : null, Number.isFinite(maxPrice as any) ? maxPrice : null);
     // --- حفظ ترتیب generator + sort قیمت داخل bucketها ---
     const baseOrderRank = new Map<number, number>();
     generated.forEach((p, idx) => baseOrderRank.set(p.id, idx));
@@ -305,7 +315,7 @@ export default defineEventHandler(async (event) => {
     p_min_price: Number.isFinite(minPrice as any) ? minPrice : null,
     p_max_price: Number.isFinite(maxPrice as any) ? maxPrice : null,
     p_sort: sort,
-    p_limit: limit,
+    p_limit: discountedOnly ? 100 : limit,
     p_offset: offset,
   });
 
@@ -315,7 +325,7 @@ export default defineEventHandler(async (event) => {
   }
 
   return {
-    products: (rpcData?.products ?? []) as any[],
+    products: onlyDiscounted((rpcData?.products ?? []) as DbProduct[]),
     mixed: false,
   };
 });

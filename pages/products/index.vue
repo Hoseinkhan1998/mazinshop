@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getCardPrice } from "~/utils/pricing";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import type { Product } from "~/types/Product";
 import { useTypesStore } from "~/stores/types";
 import { useGlobalLoading } from "~/composables/useGlobalLoading";
@@ -10,9 +10,8 @@ type SortMode = "newest" | "priceAsc" | "priceDesc" | null;
 
 const typesStore = useTypesStore();
 const route = useRoute();
-const router = useRouter();
 
-const { isGlobalLoading, setGlobalLoading } = useGlobalLoading();
+const { setGlobalLoading } = useGlobalLoading();
 const firstLoadDone = ref(false);
 setGlobalLoading(true);
 const productsLoading = ref(false); // لود محصولات از API
@@ -51,6 +50,8 @@ const currentType = computed(() => {
 });
 
 const searchQuery = computed(() => ((route.query.search as string) || "").trim());
+const discountedOnly = computed(() => route.query.discounted === "1");
+const filtersOpen = ref(false); // small screens: filters are collapsed behind a button
 const hasSearch = computed(() => searchQuery.value.length > 0);
 
 // چون دیگر mixing نداریم (سرچ + دسته فقط همان دسته را می‌آورد)
@@ -203,6 +204,7 @@ const buildProductsParams = () => {
 
   if (currentTypeId.value) params.set("type", String(currentTypeId.value));
   if (hasSearch.value) params.set("search", searchQuery.value);
+  if (discountedOnly.value) params.set("discounted", "1");
 
   if (sortBy.value) params.set("sort", sortBy.value);
 
@@ -419,6 +421,11 @@ watch(
   }
 );
 
+watch(discountedOnly, () => {
+  appliedPriceRange.value = null;
+  scheduleFetchAll(true);
+});
+
 // با تغییر sort / price-applied => محصولات باید دوباره از API بیایند
 watch(
   () => [sortBy.value, appliedPriceRange.value],
@@ -441,14 +448,6 @@ watch(
 onMounted(async () => {
   setGlobalLoading(true);
   await ensureTypesLoaded();
-
-  // اگر نه سرچ داریم و نه type ⇒ برو روی اولین type
-  if (!hasSearch.value && !route.query.type && typesStore.types.length > 0) {
-    await router.replace({
-      path: "/products",
-      query: { type: typesStore.types[0].id },
-    });
-  }
 
   await loadTypeOptions();
 
@@ -523,13 +522,23 @@ onUnmounted(() => {
 
     <div v-else class="grid grid-cols-12 gap-5 relative">
       <!-- ستون فیلترها -->
-      <div class="col-span-3">
-        <div ref="sidebarRef" class="sticky transition-all duration-75 ease-linear" :style="{ top: sidebarTop + 'px' }">
-          <div class="flex items-center mb-6 gap-3">
+      <div class="col-span-12 lg:col-span-3">
+        <div ref="sidebarRef" class="lg:sticky transition-all duration-75 ease-linear" :style="{ top: sidebarTop + 'px' }">
+          <button
+            type="button"
+            class="lg:hidden w-full min-h-12 rounded-2xl border-[1px] border-brand-200 bg-white flex items-center justify-center gap-2 font-bold"
+            :aria-expanded="filtersOpen"
+            aria-controls="product-filters"
+            @click="filtersOpen = !filtersOpen">
+            <v-icon icon="mdi-tune" size="20" />
+            فیلتر و مرتب‌سازی
+            <v-icon :icon="filtersOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="20" />
+          </button>
+          <div class="hidden lg:flex items-center mb-6 gap-3">
             <v-icon size="30px">mdi-tune</v-icon>
             <p class="text-2xl font-semibold">فیلترها</p>
           </div>
-          <div class="border-2 border-neutral-200 shadow-lg shadow-stone-200 rounded-lg !p-2 bg-neutral-50">
+          <div id="product-filters" class="border-2 border-neutral-200 shadow-lg shadow-stone-200 rounded-lg !p-2 bg-neutral-50 max-lg:mt-3 lg:!block" :class="{ 'max-lg:hidden': !filtersOpen }">
             <!-- مرتب‌سازی (همیشه) -->
             <div class="grid grid-cols-3 items-center gap-2 text-sm">
               <!-- جدیدترین: فقط toggle -->
@@ -667,10 +676,20 @@ onUnmounted(() => {
       </div>
 
       <!-- ستون محصولات -->
-      <div class="col-span-9">
-        <div class="grid grid-cols-12 gap-4">
-          <h1 class="text-3xl font-bold mb-2 col-span-full">
-            {{ hasSearch ? "نتایج جستجو" : "لیست محصولات" }}
+      <div class="col-span-12 lg:col-span-9 min-w-0">
+        <div class="grid grid-cols-12 gap-3 sm:gap-4">
+          <nav class="col-span-full flex gap-2 overflow-x-auto pb-1" aria-label="دسته‌بندی‌ها">
+            <NuxtLink
+              v-for="chip in [{ id: 0, typename: 'همه' }, ...typesStore.types]"
+              :key="chip.id"
+              :to="chip.id ? `/products?type=${chip.id}` : '/products'"
+              class="shrink-0 min-h-11 px-4 rounded-full border-[1px] flex items-center text-sm font-bold"
+              :class="(currentTypeId || 0) === chip.id && !hasSearch && !discountedOnly ? 'bg-stone-700 text-white border-stone-700' : 'bg-white border-brand-200 text-stone-700'">
+              {{ chip.typename }}
+            </NuxtLink>
+          </nav>
+          <h1 class="text-2xl sm:text-3xl font-bold mb-2 col-span-full">
+            {{ hasSearch ? "نتایج جستجو" : discountedOnly ? "محصولات تخفیف‌دار" : currentType ? "لیست محصولات" : "همه‌ی محصولات" }}
             <span v-if="currentType"> ({{ currentType.typename }})</span>
             <span v-else-if="hasSearch"> ({{ searchQuery }})</span>
           </h1>
@@ -680,10 +699,10 @@ onUnmounted(() => {
               v-for="product in shownProducts"
               :key="product.id"
               :to="`/products/${product.id}`"
-              class="flex flex-col shadow-lg hover:!shadow-3xl shadow-neutral-200 border-[1px] border-neutral-200 !rounded-lg transition-all duration-300 cursor-pointer group col-span-4 no-underline text-current relative overflow-hidden">
+              class="flex flex-col shadow-lg hover:!shadow-3xl shadow-neutral-200 border-[1px] border-neutral-200 !rounded-lg transition-all duration-300 cursor-pointer group col-span-6 md:col-span-4 min-w-0 no-underline text-current relative overflow-hidden">
               <div
                 class="absolute top-0 right-0 w-1/4 h-1/4 border-t-[2px] border-r-[2px] border-yellow-500 rounded-tr-lg group-hover:rounded-lg rounded-bl-lg pointer-events-none z-10 transition-all duration-500 ease-out group-hover:w-full group-hover:h-full"></div>
-              <figure class="h-[35vh] overflow-hidden relative rounded-t-lg flex items-center justify-center">
+              <figure class="aspect-square lg:aspect-auto lg:h-[35vh] overflow-hidden relative rounded-t-lg flex items-center justify-center">
                 <img
                   :src="product.image_urls?.[0] || '/placeholder.png'"
                   :alt="product.title"
@@ -708,8 +727,8 @@ onUnmounted(() => {
                 </div>
               </figure>
 
-              <div class="!p-3">
-                <h2 class="text-gray-800 font-semibold line-clamp-2 h-12">
+              <div class="!p-2 sm:!p-3">
+                <h2 class="text-gray-800 text-sm sm:text-base font-semibold line-clamp-2 h-10 sm:h-12">
                   {{ product.title }}
                 </h2>
 
@@ -720,12 +739,12 @@ onUnmounted(() => {
                   <template v-if="getCardPricing(product).isDiscounted">
                     <div class="flex flex-col items-end">
                       <span class="text-xs text-neutral-400 font-bold line-through"> {{ formatNumber(getCardPricing(product).oldPrice as number) }} تومان </span>
-                      <span class="text-primary text-xl font-bold"> {{ formatNumber(getCardPricing(product).newPrice as number) }} تومان </span>
+                      <span class="text-primary text-base sm:text-xl font-bold"> {{ formatNumber(getCardPricing(product).newPrice as number) }} تومان </span>
                     </div>
                   </template>
 
                   <template v-else>
-                    <span class="text-primary text-xl font-bold">
+                    <span class="text-primary text-base sm:text-xl font-bold">
                       <template v-if="getCardPricing(product).minPrice != null"> {{ formatNumber(getCardPricing(product).minPrice as number) }} تومان </template>
                       <template v-else>ناموجود</template>
                     </span>
@@ -737,7 +756,7 @@ onUnmounted(() => {
             </NuxtLink>
           </template>
           <div v-else class="col-span-full text-center text-gray-500">
-            {{ hasSearch ? "محصولی مطابق جستجو یافت نشد." : "محصولی با این فیلترها پیدا نشد." }}
+            {{ hasSearch ? "محصولی مطابق جستجو یافت نشد." : discountedOnly ? "در حال حاضر محصول تخفیف‌داری نداریم." : "محصولی با این فیلترها پیدا نشد." }}
           </div>
         </div>
       </div>
