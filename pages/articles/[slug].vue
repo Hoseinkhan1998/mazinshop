@@ -73,13 +73,13 @@ const jsonLd = computed(() => {
     author: [
       {
         "@type": "Organization", // یا Person اگر نویسنده مشخصی داری
-        name: "مازین شاپ",
+        name: "مزین شاپ",
         url: "https://mazzinshop.ir",
       },
     ],
     publisher: {
       "@type": "Organization",
-      name: "مازین شاپ",
+      name: "مزین شاپ",
       logo: {
         "@type": "ImageObject",
         url: "https://mazzinshop.ir/logo.png", // آدرس لوگوی سایتت را اینجا بگذار

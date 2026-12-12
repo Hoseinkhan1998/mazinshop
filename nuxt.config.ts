@@ -12,7 +12,7 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: "fa", dir: "rtl" },
       title: "مزین شاپ",
       meta: [
-        { name: "description", content: "فروشگاه اینترنتی مزین‌شاپ با هدف ارائه محصولات باکیفیت و تجربه خریدی آسان و مطمئن راه‌اندازی شده است." },
+        { name: "description", content: "فروشگاه اینترنتی مزین شاپ؛ لوازم و متریال دکوراسیون خانه." },
         { name: "theme-color", content: primary },
         { name: "color-scheme", content: "light" },
       ],
