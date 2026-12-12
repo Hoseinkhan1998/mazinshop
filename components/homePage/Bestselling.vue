@@ -134,9 +134,8 @@ onMounted(async () => {
           <div>
             <div class="flex items-center gap-2 mb-2">
               <span class="px-3 py-1 rounded-full text-[11px] font-black bg-white/10 text-white border border-white/15"> ⭐ پربازدیدترین‌ها </span>
-              <span class="px-3 py-1 rounded-full text-[11px] font-black bg-[#b69a78] text-white"> انتخاب مشتریان </span>
             </div>
-            <h2 class="text-xl sm:text-2xl font-black text-white">محبوب‌ترین محصولات مزین شاپ</h2>
+            <h2 class="text-xl sm:text-2xl font-black text-white">محصولاتی که بیشتر دیده شده‌اند</h2>
             <!-- <p class="text-xs sm:text-sm text-white/70 mt-2 font-medium">یک نگاه سریع به آیتم‌هایی که بیشترین سفارش را داشته‌اند.</p> -->
           </div>
         </div>

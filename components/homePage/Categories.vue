@@ -79,7 +79,7 @@ const categorySwiperOptions = {
 <template>
   <div class="max-w-7xl mx-auto relative">
     <div class="flex items-center justify-between mb-8">
-      <h2 class="text-xl font-black text-neutral-800 border-r-4 border-[#b69a78] pr-3">دسته‌بندی‌های محبوب</h2>
+      <h2 class="text-xl font-black text-neutral-800 border-r-4 border-[#b69a78] pr-3">دسته‌بندی‌ها</h2>
     </div>
 
     <!-- اگر هیچ دسته‌ای محصول نداشت، کلاً چیزی نشون نده -->

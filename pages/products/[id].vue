@@ -8,11 +8,20 @@ import type { Attribute } from "~/stores/attributes";
 import { useTypesStore } from "~/stores/types";
 import { useToast } from "~/composables/useToast";
 import { useCartStore } from "~/stores/cart";
+import { business } from "~/config/business";
 import type { CartItem } from "~/stores/cart";
 import { useAuthStore } from "~/stores/auth";
 import { useCommentsStore, type CommentWithMeta } from "~/stores/comments";
 import SimilarProducts from "~/components/SimilarProducts.vue";
 import { useGlobalLoading } from "~/composables/useGlobalLoading";
+
+// trust row under the product: only statements backed by a page or by the config
+const trustLinks = [
+  { to: "/returns", icon: "mdi-history", label: "۷ روز کاری مهلت انصراف" },
+  { to: "/shipping", icon: "mdi-truck-outline", label: "شیوه ارسال" },
+  { to: "/shopping-guide", icon: "mdi-help-circle-outline", label: "راهنمای خرید" },
+  ...(business.payment.cashOnDelivery ? [{ to: "/payment", icon: "mdi-cash", label: "امکان پرداخت در محل" }] : []),
+];
 
 const cartStore = useCartStore();
 const router = useRouter();
@@ -709,10 +718,10 @@ const deleteComment = async (comment: CommentWithMeta) => {
                   {{ primaryCtaLabel }}
                 </v-btn>
               </div>
-              <div class="mt-4 !p-4 border border-dashed border-gray-200 rounded-xl flex items-center gap-3">
-                <v-icon size="20" color="grey-lighten-1">mdi-shield-check-outline</v-icon>
-                <span class="text-[11px] text-gray-500">ضمانت اصالت و سلامت فیزیکی کالا</span>
-              </div>
+              <NuxtLink to="/returns" class="mt-4 !p-4 border border-dashed border-gray-200 rounded-xl flex items-center gap-3 hover:border-primary">
+                <v-icon size="20" color="primary">mdi-history</v-icon>
+                <span class="text-xs text-gray-600">۷ روز کاری مهلت انصراف از خرید</span>
+              </NuxtLink>
             </div>
 
             <p v-if="!addedToCart && selectedVariant && selectedVariant.stock_quantity === 0" class="text-red-500 font-bold text-center mt-4 bg-red-50 py-2 rounded-xl text-[10px]">
@@ -996,10 +1005,10 @@ const deleteComment = async (comment: CommentWithMeta) => {
                   {{ formatNumber(existingCartItemForSelectedVariant.quantity) }} عدد در سبد خرید شماست
                 </div>
               </div>
-              <div class="!p-4 border border-dashed border-gray-200 rounded-xl flex items-center gap-3">
-                <v-icon size="20" color="grey-lighten-1">mdi-shield-check-outline</v-icon>
-                <span class="text-[11px] text-gray-500">ضمانت اصالت و سلامت فیزیکی کالا</span>
-              </div>
+              <NuxtLink to="/returns" class="!p-4 border border-dashed border-gray-200 rounded-xl flex items-center gap-3 hover:border-primary">
+                <v-icon size="20" color="primary">mdi-history</v-icon>
+                <span class="text-xs text-gray-600">۷ روز کاری مهلت انصراف از خرید</span>
+              </NuxtLink>
             </div>
 
             <p v-if="!addedToCart && selectedVariant && selectedVariant.stock_quantity === 0" class="text-red-500 font-bold text-center mt-4 bg-red-50 py-2 rounded-xl text-[10px]">
@@ -1011,28 +1020,11 @@ const deleteComment = async (comment: CommentWithMeta) => {
 
       <!-- Trust Badges -->
       <div class="mt-12 border-t border-gray-100 pt-10 pb-6 px-4">
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-8">
-          <div class="flex flex-col items-center text-center gap-3 group">
-            <v-icon size="40" color="grey-darken-1" class="group-hover:text-primary transition-colors">mdi-shield-star-outline</v-icon>
-            <span class="text-xs font-bold text-gray-700">ضمانت سالم بودن کالا</span>
-          </div>
-          <div class="flex flex-col items-center text-center gap-3 group">
-            <v-icon size="40" color="grey-darken-1" class="group-hover:text-primary transition-colors">mdi-tag-heart-outline</v-icon>
-            <span class="text-xs font-bold text-gray-700">تضمین بهترین قیمت</span>
-          </div>
-          <div class="flex flex-col items-center text-center gap-3 group">
-            <v-icon size="40" color="grey-darken-1" class="group-hover:text-primary transition-colors">mdi-truck-fast-outline</v-icon>
-            <span class="text-xs font-bold text-gray-700">ارسال سریع و اکسپرس</span>
-          </div>
-
-          <div class="flex flex-col items-center text-center gap-3 group">
-            <v-icon size="40" color="grey-darken-1" class="group-hover:text-primary transition-colors">mdi-history</v-icon>
-            <span class="text-xs font-bold text-gray-700">۷ روز ضمانت بازگشت</span>
-          </div>
-          <div class="flex flex-col items-center text-center gap-3 group">
-            <v-icon size="40" color="grey-darken-1" class="group-hover:text-primary transition-colors">mdi-credit-card-outline</v-icon>
-            <span class="text-xs font-bold text-gray-700">امکان پرداخت در محل</span>
-          </div>
+        <div class="flex flex-wrap justify-center gap-8">
+          <NuxtLink v-for="item in trustLinks" :key="item.label" :to="item.to" class="w-36 flex flex-col items-center text-center gap-3 group">
+            <v-icon size="40" color="grey-darken-1" :icon="item.icon" class="group-hover:text-primary transition-colors" />
+            <span class="text-xs font-bold text-gray-700">{{ item.label }}</span>
+          </NuxtLink>
         </div>
       </div>
     </div>

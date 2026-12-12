@@ -134,7 +134,7 @@ watch(
 
             <h2 class="text-2xl sm:text-2xl font-black text-red-500 leading-tight">محصولات تخفیف‌خورده‌ی منتخب</h2>
             <p class="text-sm sm:text-xs text-neutral-900 mt-2 font-medium leading-relaxed max-w-2xl">
-              بهترین انتخاب‌ها با تخفیف واقعی — قبل از تمام شدن موجودی، سریع‌تر انتخاب کن.
+              کالاهایی که هم‌اکنون تخفیف دارند.
             </p>
 
             <p v-if="error" class="text-xs text-red-600 mt-2 font-bold">

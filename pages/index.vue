@@ -15,13 +15,18 @@ const formatFaNumber = (n: number) => {
   }
 };
 
+// only statements we can stand behind; each links to the page that explains it
+const features = [
+  { to: "/returns", icon: "mdi-history", title: "۷ روز کاری مهلت انصراف", text: "شرایط بازگشت کالا را بخوانید" },
+  { to: "/shipping", icon: "mdi-truck-outline", title: "شیوه ارسال", text: "هزینه و زمان ارسال پیش از خرید اعلام می‌شود" },
+  { to: "/contactus", icon: "mdi-message-text-outline", title: "پاسخ‌گویی و شکایات", text: "راه‌های ارتباط با ما" },
+];
+
 const typesStore = useTypesStore();
 const productStore = useProductStore();
 
 const totalProductsCount = computed(() => productStore.products?.length || 0);
 const totalProducts = computed(() => formatFaNumber(totalProductsCount.value));
-
-const happyCustomers = ref("۱۲,۵۷۳");
 
 const typesWithProducts = computed(() => {
   if (!typesStore.types?.length || !productStore.products?.length) return [];
@@ -190,10 +195,6 @@ onUnmounted(() => {
                 <div class="text-2xl font-black text-white">{{ totalProducts }}</div>
                 <div class="text-[10px] text-white/50 font-bold uppercase mt-1">تنوع کالا</div>
               </div>
-              <div>
-                <div class="text-2xl font-black text-white">{{ happyCustomers }}</div>
-                <div class="text-[10px] text-white/50 font-bold uppercase mt-1">مشتریان راضی</div>
-              </div>
             </div>
           </div>
 
@@ -286,35 +287,19 @@ onUnmounted(() => {
     <!-- Features Section-->
     <section class="bg-white px-6 py-12 relative z-20">
       <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
-          <div class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
-            <v-icon size="28" class="">mdi-truck-fast-outline</v-icon>
+        <NuxtLink
+          v-for="feature in features"
+          :key="feature.to"
+          :to="feature.to"
+          class="rounded-[32px] !p-4 bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
+          <div class="w-14 h-14 shrink-0 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
+            <v-icon size="28" :icon="feature.icon" />
           </div>
           <div>
-            <h3 class="font-black text-lg text-neutral-900">ارسال به سراسر کشور</h3>
-            <p class="text-sm text-neutral-400 mt-1 font-medium">تحویل سریع در کمترین زمان ممکن</p>
+            <h3 class="font-black text-lg text-neutral-900">{{ feature.title }}</h3>
+            <p class="text-sm text-neutral-500 mt-1 font-medium">{{ feature.text }}</p>
           </div>
-        </div>
-
-        <div class="rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
-          <div class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
-            <v-icon size="28" class="">mdi-shield-star-outline</v-icon>
-          </div>
-          <div>
-            <h3 class="font-black text-lg text-neutral-900">ضمانت اصالت و کیفیت</h3>
-            <p class="text-sm text-neutral-400 mt-1 font-medium">بهترین متریال و بالاترین کیفیت ساخت</p>
-          </div>
-        </div>
-
-        <div class="rounded-[32px] bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
-          <div class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
-            <v-icon size="28" class="">mdi-cash-check</v-icon>
-          </div>
-          <div>
-            <h3 class="font-black text-lg text-neutral-900">قیمت‌های رقابتی</h3>
-            <p class="text-sm text-neutral-400 mt-1 font-medium">خرید مستقیم و بدون واسطه با بهترین قیمت</p>
-          </div>
-        </div>
+        </NuxtLink>
       </div>
     </section>
   </div>

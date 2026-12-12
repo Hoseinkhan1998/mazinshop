@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import axios from "axios";
 import { useAuthStore } from "~/stores/auth";
 import { useCartStore } from "~/stores/cart";
+import { business } from "~/config/business";
 import { useToast } from "~/composables/useToast";
 import { useGlobalLoading } from "~/composables/useGlobalLoading";
 
@@ -585,7 +586,7 @@ const confirmAndPay = () => {
             <div class="flex justify-between items-center text-stone-500">
               <span class="text-sm font-medium">هزینه ارسال</span>
               <div class="text-left">
-                <p v-if="selectedAddressId" class="text-xs font-bold text-green-600">بر اساس تعرفه پست</p>
+                <p v-if="selectedAddressId" class="text-xs font-bold text-stone-600">{{ business.shipping.cost || "پیش از نهایی شدن سفارش اعلام می‌شود" }}</p>
                 <p v-else class="text-[10px] text-orange-500">انتخاب آدرس الزامی است</p>
               </div>
             </div>
@@ -619,10 +620,7 @@ const confirmAndPay = () => {
             </template>
           </v-tooltip>
 
-          <div class="mt-6 flex items-center gap-3 justify-center text-stone-400">
-            <v-icon size="18">mdi-shield-lock-outline</v-icon>
-            <span class="text-[10px] font-medium">پرداخت از طریق درگاه رسمی و امن</span>
-          </div>
+          <InfoTermsNotice class="mt-4" />
         </div>
       </div>
     </div>

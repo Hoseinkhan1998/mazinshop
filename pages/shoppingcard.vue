@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCartStore } from "~/stores/cart";
+import { business } from "~/config/business";
 import { useToast } from "~/composables/useToast";
 import { useAuthStore } from "~/stores/auth";
 import { ref, onMounted } from "vue";
@@ -138,7 +139,7 @@ const handleRemoveItem = (variantId: number) => {
             </div>
             <div class="flex justify-between items-center text-stone-500">
               <span class="text-sm">هزینه ارسال</span>
-              <span class="text-xs font-bold text-green-600">وابسته به آدرس</span>
+              <span class="text-xs font-bold text-stone-600 text-left">{{ business.shipping.cost || "پیش از نهایی شدن سفارش اعلام می‌شود" }}</span>
             </div>
             <div class="pt-4 border-t border-stone-200 flex justify-between items-center">
               <span class="text-base font-bold text-stone-800">جمع کل سبد خرید:</span>
@@ -154,10 +155,11 @@ const handleRemoveItem = (variantId: number) => {
               <v-icon end class="ms-2">mdi-chevron-left</v-icon>
             </button>
           </div>
-          <div class="mt-6 flex items-center gap-3 justify-center text-gray-400">
-            <v-icon size="20">mdi-shield-check-outline</v-icon>
-            <span class="text-[10px]">پرداخت امن و ضمانت بازگشت کالا</span>
-          </div>
+          <InfoTermsNotice class="mt-4" />
+          <NuxtLink to="/returns" class="mt-2 min-h-11 flex items-center gap-2 justify-center text-xs text-stone-500 hover:text-primary">
+            <v-icon size="18">mdi-history</v-icon>
+            ۷ روز کاری مهلت انصراف؛ رویه بازگشت کالا
+          </NuxtLink>
         </div>
       </div>
     </div>
