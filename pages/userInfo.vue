@@ -406,17 +406,6 @@ const deleteAddress = async () => {
     addressIdToDelete.value = null;
   }
 };
-
-// تأیید و پرداخت (فعلاً ماک)
-const confirmAndPay = () => {
-  if (!selectedAddressId.value && mode.value !== "create") {
-    showToast("لطفاً یک آدرس را انتخاب کنید یا آدرس جدید ثبت کنید.", "error");
-    return;
-  }
-  // بعداً: ایجاد سفارش (orders + order_items) و رفتن به درگاه
-  showToast("به مرحله پرداخت منتقل می‌شوید (ماک).", "info");
-  // router.push("/payment"); // بعداً
-};
 </script>
 
 <template>
@@ -597,7 +586,7 @@ const confirmAndPay = () => {
             </div>
 
             <div class="pt-4 border-t-2 border-stone-200 flex justify-between items-center">
-              <span class="text-base font-bold text-stone-800">مبلغ قابل پرداخت:</span>
+              <span class="text-base font-bold text-stone-800">جمع کالاها:</span>
               <div class="text-left">
                 <p class="text-2xl font-black text-primary">{{ formatNumber(cartStore.totalPrice) }}</p>
                 <p class="text-[10px] text-stone-500 font-bold">تومان</p>
@@ -605,22 +594,7 @@ const confirmAndPay = () => {
             </div>
           </div>
 
-          <v-tooltip :disabled="!!selectedAddressId" location="top" text="هنوز هیچ آدرسی انتخاب نشده است">
-            <template v-slot:activator="{ props }">
-              <div v-bind="props" class="flex justify-center items-center px-2">
-                <button
-                  class="!rounded-2xl !text-base sm:!text-lg !font-bold mybg hov w-full py-3 elevation-0 transition-all duration-300"
-                  :class="!selectedAddressId || cartStore.totalItems === 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer opacity-100'"
-                  :disabled="!selectedAddressId || cartStore.totalItems === 0"
-                  @click="confirmAndPay">
-                  تأیید و پرداخت نهایی
-                  <v-icon end class="ms-2">mdi-credit-card-outline</v-icon>
-                </button>
-              </div>
-            </template>
-          </v-tooltip>
-
-          <InfoTermsNotice class="mt-4" />
+          <InfoOrderNotice />
         </div>
       </div>
     </div>

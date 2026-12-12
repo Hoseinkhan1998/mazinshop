@@ -3,8 +3,9 @@ import { useCartStore } from "~/stores/cart";
 import { business } from "~/config/business";
 import { useToast } from "~/composables/useToast";
 import { useAuthStore } from "~/stores/auth";
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { useDevLogin } from "~/composables/useDevLogin";
 import { useGlobalLoading } from "~/composables/useGlobalLoading";
 
 const cartStore = useCartStore();
@@ -12,6 +13,9 @@ const authStore = useAuthStore();
 const router = useRouter();
 const { trigger: showToast } = useToast();
 const showLoginPrompt = ref(false);
+const { enabled: devLoginEnabled } = useDevLogin();
+// without a login there is no way to finish an order online: say so instead of starting the checkout
+const canCheckout = computed(() => devLoginEnabled.value || authStore.isLoggedIn);
 
 const { setGlobalLoading } = useGlobalLoading();
 const firstLoadDone = ref(false);
@@ -80,12 +84,12 @@ const handleRemoveItem = (variantId: number) => {
         <div
           v-for="item in cartStore.items"
           :key="item.variantId"
-          class="group bg-white rounded-xl border border-stone-100 transition-all duration-300 hover:shadow-xl hover:shadow-stone-100 grid grid-cols-12 gap-3 sm:gap-6 items-center">
-          <div class="w-20 h-20 sm:w-32 sm:h-32 flex-shrink-0 bg-stone-50 rounded-xl overflow-hidden border border-stone-50 col-span-3 sm:col-span-2">
+          class="group bg-white rounded-xl border border-stone-100 transition-all duration-300 hover:shadow-xl hover:shadow-stone-100 flex gap-3 sm:gap-6 items-center p-3">
+          <div class="w-20 h-20 sm:w-32 sm:h-32 flex-shrink-0 bg-stone-50 rounded-xl overflow-hidden border border-stone-50">
             <img :src="item.image" :alt="item.name" class="w-full h-full object-contain mix-blend-multiply" />
           </div>
 
-          <div class="col-span-9 sm:col-span-10 min-w-0">
+          <div class="flex-1 min-w-0">
             <div class="flex items-start justify-between gap-2">
               <h2 class="text-base sm:text-lg font-semibold flex-1 min-w-0 text-start text-stone-800 mb-2 truncate">{{ item.name }}</h2>
               <v-btn icon variant="tonal" color="red-lighten-4" size="40" class="!rounded-xl flex-shrink-0" @click="handleRemoveItem(item.variantId)">
@@ -137,8 +141,8 @@ const handleRemoveItem = (variantId: number) => {
               <span class="text-sm">سود شما از تخفیف</span>
               <span class="font-bold">{{ formatNumber(cartStore.totalSavings) }} تومان</span>
             </div>
-            <div class="flex justify-between items-center text-stone-500">
-              <span class="text-sm">هزینه ارسال</span>
+            <div class="flex justify-between items-center gap-3 text-stone-500">
+              <span class="text-sm shrink-0">هزینه ارسال</span>
               <span class="text-xs font-bold text-stone-600 text-left">{{ business.shipping.cost || "پیش از نهایی شدن سفارش اعلام می‌شود" }}</span>
             </div>
             <div class="pt-4 border-t border-stone-200 flex justify-between items-center">
@@ -149,13 +153,14 @@ const handleRemoveItem = (variantId: number) => {
               </div>
             </div>
           </div>
-          <div class="flex justify-center items-center px-2">
+          <div v-if="canCheckout" class="flex justify-center items-center px-2">
             <button class="!rounded-2xl !text-base sm:!text-lg w-full py-3 flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">
               ادامه فرآیند خرید
               <v-icon end class="ms-2">mdi-chevron-left</v-icon>
             </button>
           </div>
-          <InfoTermsNotice class="mt-4" />
+          <InfoOrderNotice v-else />
+          <InfoTermsNotice v-if="canCheckout" class="mt-4" />
           <NuxtLink to="/returns" class="mt-2 min-h-11 flex items-center gap-2 justify-center text-xs text-stone-500 hover:text-primary">
             <v-icon size="18">mdi-history</v-icon>
             ۷ روز کاری مهلت انصراف؛ رویه بازگشت کالا
@@ -169,7 +174,11 @@ const handleRemoveItem = (variantId: number) => {
         <p class="text-[10px] text-stone-500 font-bold">جمع کل</p>
         <p class="text-lg font-black text-primary leading-tight">{{ formatNumber(cartStore.totalPrice) }} <span class="text-[10px] text-stone-500">تومان</span></p>
       </div>
-      <button class="!rounded-2xl px-6 min-h-[44px] flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">ادامه خرید</button>
+      <button v-if="canCheckout" class="!rounded-2xl px-6 min-h-[44px] flex items-center justify-center !font-semibold mybg hov" :disabled="cartStore.totalItems === 0" @click="handleProceedToCheckout">ادامه خرید</button>
+      <a v-else :href="`tel:${business.mobile}`" class="!rounded-2xl px-6 min-h-[44px] flex items-center justify-center gap-2 !font-semibold mybg hov">
+        <v-icon icon="mdi-phone-outline" size="18" />
+        تماس برای سفارش
+      </a>
     </div>
 
     <v-dialog v-model="showLoginPrompt" max-width="450">

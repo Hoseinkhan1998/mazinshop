@@ -3,6 +3,7 @@ import { ref, computed } from "vue";
 import { useToast } from "~/composables/useToast";
 import { useDevLogin, type DevRole } from "~/composables/useDevLogin";
 import { useRoute, useRouter } from "vue-router";
+import { business } from "~/config/business";
 
 const { trigger: showToast } = useToast();
 const route = useRoute();
@@ -78,7 +79,12 @@ const devLogin = async (role: DevRole) => {
               <div class="w-16 h-16 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <v-icon size="32" color="primary">mdi-account-clock-outline</v-icon>
               </div>
-              <p class="text-stone-600 font-medium mb-6 leading-8">ورود به حساب کاربری به‌زودی فعال می‌شود</p>
+              <p class="text-stone-600 font-medium mb-2 leading-8">ورود به حساب کاربری به‌زودی فعال می‌شود</p>
+              <p class="text-xs text-stone-500 mb-6 leading-6">
+                برای سفارش نیازی به حساب ندارید؛ با
+                <a :href="`tel:${business.mobile}`" class="font-bold text-primary" dir="ltr">{{ business.mobile }}</a>
+                تماس بگیرید.
+              </p>
               <v-btn to="/" color="primarymain" block height="48" class="!rounded-xl">بازگشت به صفحه اصلی</v-btn>
             </div>
 
