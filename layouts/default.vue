@@ -42,7 +42,7 @@ onMounted(async () => {
         <AppLoader />
       </div>
 
-      <div v-show="!isGlobalLoading" :class="{ 'mx-auto px-6 py-8 w-full': showHeader && route.path !== '/' }">
+      <div v-show="!isGlobalLoading" :class="{ 'mx-auto px-6 py-8 w-full': showHeader && route.path !== '/' && !route.meta.ownContainer, 'py-8 w-full': route.meta.ownContainer }">
         <slot />
       </div>
     </main>
