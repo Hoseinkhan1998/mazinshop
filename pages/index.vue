@@ -249,7 +249,7 @@ onUnmounted(() => {
     <section class="bg-white px-6 py-12">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div class="group relative rounded-[40px] overflow-hidden h-[400px] shadow-lg">
-          <img src="/images/type-default.jpg" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+          <img src="/images/promo-workspace.jpg" alt="گلدان‌های رومیزی روی قفسه‌ی دفتر کار" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
           <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
           <div class="absolute bottom-10 right-10 left-10">
             <span class="text-[#b69a78] font-bold text-sm">#فضای_کاری</span>
@@ -264,7 +264,7 @@ onUnmounted(() => {
         </div>
 
         <div class="group relative rounded-[40px] overflow-hidden h-[400px] shadow-lg">
-          <img src="/images/type-default.jpg" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+          <img src="/images/promo-home.jpg" alt="قفسه‌ی چوبی با گلدان و وسایل تزیینی در خانه" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
           <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
           <div class="absolute bottom-10 right-10 left-10">
             <span class="text-[#b69a78] font-bold text-sm">#دکوراسیون_منزل</span>

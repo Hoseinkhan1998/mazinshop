@@ -161,7 +161,7 @@ watch(
 
             <button
               type="button"
-              class="ml-2 px-5 h-11 select-none rounded-full text-white transition-all flex items-center gap-2"
+              class="ml-2 px-5 h-11 select-none rounded-full bg-neutral-900 text-white transition-all flex items-center gap-2"
               @click="router.push('/products?discounted=1')">
               مشاهده همه
               <v-icon size="18">mdi-arrow-left</v-icon>
