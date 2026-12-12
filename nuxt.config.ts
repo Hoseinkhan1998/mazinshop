@@ -32,6 +32,10 @@ export default defineNuxtConfig({
     strict: true,
     shim: false,
   },
+  // signed-in pages are decided in the browser; rendering them on the server caused a hydration mismatch for guests
+  routeRules: {
+    "/userInfo": { ssr: false },
+  },
   runtimeConfig: {
     supabaseServiceRole: process.env.SUPABASE_SERVICE_ROLE_KEY,
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
