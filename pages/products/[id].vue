@@ -570,21 +570,21 @@ const deleteComment = async (comment: CommentWithMeta) => {
       <v-alert type="error" prominent>{{ errorMessage }}</v-alert>
     </div>
     <div v-else-if="product">
-      <div class="grid grid-cols-12 px-4 gap-y-12 lg:gap-x-12 py-8 relative">
+      <div class="grid grid-cols-12 lg:px-4 gap-y-6 md:gap-x-5 lg:gap-x-6 xl:gap-x-12 lg:py-8 relative">
         <!-- product image -->
-        <div class="col-span-4">
-          <div class="sticky top-28 transition-all duration-300">
-            <div class="relative group overflow-hidden rounded-2xl shadow-lg border border-gray-100 bg-white">
-              <v-carousel v-model="selectedImageIndex" hide-delimiters :show-arrows="thumbnailImages.length > 1 ? 'hover' : false" height="400" color="primary">
+        <div class="col-span-12 md:col-span-5 lg:col-span-4 min-w-0">
+          <div class="lg:sticky lg:top-28 transition-all duration-300">
+            <div class="relative group overflow-hidden rounded-2xl shadow-lg border border-gray-100 bg-white aspect-square">
+              <v-carousel v-model="selectedImageIndex" hide-delimiters :show-arrows="thumbnailImages.length > 1 ? 'hover' : false" height="100%" color="primary">
                 <v-carousel-item v-for="(imgUrl, index) in thumbnailImages" :key="index" :src="imgUrl" cover class="cursor-zoom-in" @click="galleryOpen = true"></v-carousel-item>
               </v-carousel>
             </div>
 
-            <div v-if="thumbnailImages.length > 1" class="mt-6 flex flex-wrap gap-3 justify-center">
+            <div v-if="thumbnailImages.length > 1" class="mt-4 flex flex-wrap gap-3 justify-center">
               <div
                 v-for="(imgUrl, index) in thumbnailImages"
                 :key="index"
-                class="relative w-20 h-20 rounded-xl overflow-hidden cursor-pointer transition-all duration-300 border-2"
+                class="relative w-16 h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden cursor-pointer transition-all duration-300 border-2"
                 :class="
                   selectedImageIndex === index
                     ? 'border-primary ring-2 ring-primary/20 scale-110 shadow-lg'
@@ -597,7 +597,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
           </div>
         </div>
         <!-- product details-->
-        <div class="col-span-5 flex flex-col">
+        <div class="col-span-12 md:col-span-7 lg:col-span-5 min-w-0 flex flex-col">
           <!-- name & type -->
           <div class="pb-4">
             <div class="flex items-center gap-3 mb-3">
@@ -643,7 +643,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
           </div>
         </div>
         <!-- CTA -->
-        <div class="col-span-3 sticky top-32 z-20 self-start">
+        <div class="col-span-12 lg:col-span-3 min-w-0 lg:sticky lg:top-32 z-20 self-start" data-testid="buy-box">
           <div class="bg-gray-100 border border-gray-100 rounded-3xl !p-6 shadow-sm">
             <!-- Status Area (Fixed height to prevent layout shift) -->
             <div class="min-h-[28px] mb-4 flex flex-col justify-center">
@@ -688,7 +688,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
 
             <!-- Action Row -->
             <div v-if="!isInvalidCombination" class="flex flex-col gap-3">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <!-- Minimal Quantity Selector -->
                 <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100">
                   <v-btn icon variant="text" size="32" @click="decrement" :disabled="quantity <= 1">
@@ -710,7 +710,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
                 <v-btn
                   color="primary"
                   height="44"
-                  class="flex-1 !rounded-xl !text-xs !font-bold elevation-0 transition-all"
+                  class="flex-1 min-w-44 !rounded-xl !text-xs !font-bold elevation-0 transition-all"
                   :class="{ '!bg-green-600 !text-white': addedToCart }"
                   :disabled="isPrimaryCtaDisabled"
                   @click="handleAddToCart">
@@ -734,8 +734,8 @@ const deleteComment = async (comment: CommentWithMeta) => {
       <SimilarProducts v-if="product" :product="product" />
 
       <!-- description & comments -->
-      <div class="grid grid-cols-12 gap-x-10 relative">
-        <div class="col-span-9 flex flex-col">
+      <div class="grid grid-cols-12 lg:gap-x-10 relative">
+        <div class="col-span-12 lg:col-span-9 min-w-0 flex flex-col">
           <!-- description -->
           <div class="mt-4">
             <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -746,7 +746,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
               {{ product.description || "توضیحاتی برای این محصول ارائه نشده است." }}
             </div>
           </div>
-          <section id="comments" class="mt-8 px-4 pb-12">
+          <section id="comments" class="mt-8 lg:px-4 pb-12">
             <div class="rounded-2xl">
               <!-- هدر -->
               <div class="flex items-center justify-between gap-3">
@@ -926,7 +926,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
           </section>
         </div>
         <!-- CTA -->
-        <div class="col-span-3 mt-10 sticky top-32 z-20 self-start">
+        <div class="hidden lg:block col-span-3 mt-10 sticky top-32 z-20 self-start">
           <div class="bg-gray-100 border border-gray-100 rounded-3xl !p-6 shadow-sm">
             <h1 class="text-xl font-semibold text-gray-900 leading-tight mb-6 tracking-tight">
               {{ product.title }}
@@ -960,7 +960,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
 
             <!-- Action Row -->
             <div v-if="!isInvalidCombination" class="flex flex-col gap-3">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <!-- Minimal Quantity Selector -->
                 <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100">
                   <v-btn icon variant="text" size="32" @click="decrement" :disabled="quantity <= 1">
@@ -982,7 +982,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
                 <v-btn
                   color="primary"
                   height="44"
-                  class="flex-1 !rounded-xl !text-xs !font-bold elevation-0 transition-all"
+                  class="flex-1 min-w-44 !rounded-xl !text-xs !font-bold elevation-0 transition-all"
                   :class="{ '!bg-green-600 !text-white': addedToCart }"
                   :disabled="isPrimaryCtaDisabled"
                   @click="handleAddToCart">

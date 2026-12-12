@@ -147,9 +147,9 @@ onMounted(async () => {
 
     <div v-if="similarProducts.length === 0" class="text-xs text-gray-400 bg-gray-50 border border-dashed border-gray-200 rounded-xl"> فعلاً محصول مشابهی برای نمایش نداریم. </div>
 
-    <v-slide-group v-else show-arrows class="py-2">
+    <v-slide-group v-else :show-arrows="$vuetify.display.smAndUp" class="py-2">
       <v-slide-group-item v-for="p in similarProducts" :key="p.id">
-        <NuxtLink :to="`/products/${p.id}`" class="no-underline group text-current block w-56 sm:w-64 me-4">
+        <NuxtLink :to="`/products/${p.id}`" class="no-underline group text-current block w-44 sm:w-64 me-3 sm:me-4">
           <div class="rounded-2xl bg-white border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden">
             <div class="h-36 bg-gray-50 overflow-hidden relative">
               <img
