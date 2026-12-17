@@ -19,6 +19,7 @@ const emit = defineEmits<{
   /** the parent closes the dialog when its work is done */
   confirm: [];
   cancel: [];
+  afterLeave: [];
 }>();
 
 const TONES = {
@@ -39,11 +40,11 @@ const confirm = () => {
 </script>
 
 <template>
-  <UiResponsiveDialog :model-value="modelValue" :title="title" :max-width="400" :close-disabled="loading" persistent @update:model-value="cancel">
+  <UiResponsiveDialog :model-value="modelValue" :title="title" :max-width="400" :close-disabled="loading" persistent @update:model-value="cancel" @after-leave="emit('afterLeave')">
     <template #icon>
       <v-icon :icon="style.icon" :color="style.iconColor" aria-hidden="true" />
     </template>
-    <p>{{ message }}</p>
+    <p aria-live="polite">{{ message }}</p>
     <template #actions>
       <v-btn variant="text" height="44" :disabled="loading" @click="cancel">{{ cancelLabel }}</v-btn>
       <v-btn :color="style.button" variant="flat" height="44" :loading="loading" @click="confirm">{{ confirmLabel }}</v-btn>

@@ -14,7 +14,7 @@ withDefaults(
   }>(),
   { maxWidth: 480, persistent: false, closeDisabled: false },
 );
-const emit = defineEmits<{ "update:modelValue": [value: boolean] }>();
+const emit = defineEmits<{ "update:modelValue": [value: boolean]; afterLeave: [] }>();
 
 // `xs` is "below the sm threshold" = below 640px (see vuetify.config.ts)
 const { xs } = useDisplay();
@@ -29,7 +29,8 @@ const titleId = useId();
     :transition="xs ? 'dialog-bottom-transition' : 'dialog-transition'"
     :content-class="xs ? 'ui-sheet' : 'ui-dialog'"
     :aria-labelledby="titleId"
-    @update:model-value="emit('update:modelValue', $event)">
+    @update:model-value="emit('update:modelValue', $event)"
+    @after-leave="emit('afterLeave')">
     <div class="ui-dialog-panel flex min-h-0 flex-col overflow-hidden bg-[#fff] text-stone-800 shadow-overlay">
       <div class="flex items-center gap-2 pt-3 ps-5 pe-2">
         <slot name="icon" />

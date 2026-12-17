@@ -85,13 +85,16 @@ async function confirmLogout() {
   try {
     await auth.signOut();
     logout.value = false;
-    await nextTick();
-    cartLink.value?.$el.focus();
   } catch {
     logoutError.value = true;
   } finally {
     signingOut.value = false;
   }
+}
+
+function restoreLogoutFocus() {
+  const target = accountButton.value ?? cartLink.value?.$el;
+  target?.focus();
 }
 
 function measureHeader() {
@@ -183,7 +186,7 @@ onBeforeUnmount(() => {
         confirm-label="خروج"
         tone="danger"
         :loading="signingOut"
-        @cancel="accountButton?.focus()"
+        @after-leave="restoreLogoutFocus"
         @confirm="confirmLogout" />
     </ClientOnly>
   </header>
