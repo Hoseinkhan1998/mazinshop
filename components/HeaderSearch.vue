@@ -7,7 +7,6 @@ import { formatNumber } from "~/utils/format";
 
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ "update:open": [open: boolean] }>();
-const route = useRoute();
 const router = useRouter();
 const typesStore = useTypesStore();
 const input = ref<HTMLInputElement>();
@@ -130,8 +129,6 @@ watch(() => props.open, (open) => {
     active.value = -1;
   }
 });
-watch(() => route.fullPath, close);
-
 onMounted(() => {
   document.addEventListener("pointerdown", dismissOutside);
   document.addEventListener("focusin", dismissOutside);

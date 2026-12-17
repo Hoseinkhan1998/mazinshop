@@ -87,6 +87,30 @@ describe("product search", () => {
     expect(state.results.value).toEqual([jar]);
   });
 
+  it("keeps fresh suggestions after clearing an in-flight search on navigation", async () => {
+    vi.useFakeTimers();
+    let finishPrevious!: (products: SearchProduct[]) => void;
+    const fetchProducts = vi.fn()
+      .mockImplementationOnce(() => new Promise(resolve => { finishPrevious = resolve; }))
+      .mockResolvedValueOnce([jar]);
+    const state = useProductSuggestions(fetchProducts);
+
+    state.search("شمع");
+    await vi.advanceTimersByTimeAsync(350);
+    state.clear();
+    expect(fetchProducts.mock.calls[0][1].aborted).toBe(true);
+
+    state.search("PRD-005");
+    await vi.advanceTimersByTimeAsync(350);
+    expect(state.status.value).toBe("success");
+    expect(state.results.value).toEqual([jar]);
+
+    finishPrevious([]);
+    await Promise.resolve();
+    expect(state.status.value).toBe("success");
+    expect(state.results.value).toEqual([jar]);
+  });
+
   it("reports a failed request and recovers when the same query is retried", async () => {
     vi.useFakeTimers();
     const fetchProducts = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue([jar]);

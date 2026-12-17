@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from "vue";
 import HeaderSearch from "~/components/HeaderSearch.vue";
 import { useAuthStore } from "~/stores/auth";
 import { useCartStore } from "~/stores/cart";
@@ -11,7 +11,7 @@ defineProps<{ categoryStatus: "loading" | "ready" | "error" }>();
 defineEmits<{ retryCategories: [] }>();
 const auth = useAuthStore();
 const cart = useCartStore();
-const route = useRoute();
+const router = useRouter();
 const visibleTypes = useVisibleTypes();
 const { enabled: devLoginEnabled } = useDevLogin();
 const mounted = ref(false);
@@ -32,6 +32,7 @@ const titleId = useId();
 const accountId = useId();
 let observer: ResizeObserver | undefined;
 let breakpoint: MediaQueryList | undefined;
+let removeNavigationHook: (() => void) | undefined;
 
 const accountLinks = computed(() => [
   { to: "/information", label: "حساب کاربری" },
@@ -101,8 +102,11 @@ function measureHeader() {
   if (header.value) document.documentElement.style.setProperty("--header-height", header.value.offsetHeight + "px");
 }
 
-watch(() => route.fullPath, resetLayers);
 onMounted(() => {
+  // Nuxt's rendered route can catch up after the new header already accepts input.
+  removeNavigationHook = router.afterEach((_to, _from, failure) => {
+    if (!failure) resetLayers();
+  });
   mounted.value = true;
   measureHeader();
   observer = new ResizeObserver(measureHeader);
@@ -113,6 +117,7 @@ onMounted(() => {
   document.addEventListener("focusin", dismissAccount);
 });
 onBeforeUnmount(() => {
+  removeNavigationHook?.();
   observer?.disconnect();
   breakpoint?.removeEventListener("change", resetLayers);
   dismissDrawer(false);
