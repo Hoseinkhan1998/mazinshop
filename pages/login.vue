@@ -41,7 +41,7 @@ const devLogin = async (role: DevRole) => {
         <div class="absolute top-5 right-5 z-20">
           <router-link
             to="/"
-            class="cursor-pointer flex items-center justify-center !rounded-2xl px-5 py-2 gap-2 mybg border border-stone-200 transition-all duration-300 text-stone-700">
+            class="cursor-pointer flex min-h-11 items-center justify-center !rounded-2xl px-5 py-2 gap-2 mybg border border-stone-200 transition-all duration-300 text-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             <v-icon size="18">mdi-arrow-right</v-icon>
             <p class="text-xs font-bold">بازگشت به خانه</p>
           </router-link>
