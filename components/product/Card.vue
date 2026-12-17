@@ -12,6 +12,7 @@ const props = defineProps<{
     product_variants?: CardVariant[] | null;
   };
   categoryName?: string;
+  recommendation?: boolean;
   /** e.g. "تنها ۲ عدد باقی مانده"; hidden when the product is out of stock */
   lowStockText?: string;
 }>();
@@ -60,7 +61,8 @@ const images = computed(() => props.product.image_urls ?? []);
     </figure>
 
     <div class="flex flex-1 flex-col gap-1 p-3">
-      <h3 class="line-clamp-2 h-14 text-sm font-bold leading-7">{{ product.title }}</h3>
+      <p v-if="recommendation" class="text-xs font-bold leading-5 text-brand-700">پیشنهاد فروشگاه</p>
+      <h3 class="line-clamp-2 h-14 wrap-anywhere text-sm font-bold leading-7">{{ product.title }}</h3>
       <p v-if="categoryName" class="truncate text-xs leading-5 text-stone-500">دسته بندی: {{ categoryName }}</p>
       <div class="mt-auto flex min-h-12 items-end justify-end">
         <UiPriceTag

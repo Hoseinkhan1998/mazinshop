@@ -58,7 +58,7 @@ Buttons: 8px radius, normal letter spacing. Text field, select, textarea, combob
 | Component | Props (default) | Events / slots |
 | --- | --- | --- |
 | `<UiPriceTag>` | `price: number`, `originalPrice?: number \| null`, `percent?: number` (0), `outOfStock?: boolean`, `size?: "sm" \| "md" \| "lg"` ("md"), `showPercent?: boolean` (true) | no price maths inside |
-| `<ProductCard>` | `product: { id, title, image_urls?, product_variants? }`, `categoryName?: string`, `lowStockText?: string` | whole card is one link; uses `getCardPrice` |
+| `<ProductCard>` | `product: { id, title, image_urls?, product_variants? }`, `categoryName?: string`, `lowStockText?: string`, `recommendation?: boolean` | whole card is one link; uses `getCardPrice`; the optional recommendation label distinguishes search fallback items |
 | `<ProductCardSkeleton>` | `withCategory?: boolean` (false) | same dimensions as the card |
 | `<UiQuantityStepper>` | `modelValue: number`, `min?` (1), `max?` (∞), `disabled?`, `label?` | `update:modelValue` |
 | `<UiEmptyState>` | `title: string`, `icon?` ("mdi-package-variant"), `description?`, `actionLabel?`, `actionTo?` | `action` (when no `actionTo`) |

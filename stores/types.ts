@@ -217,12 +217,12 @@ export const useTypesStore = defineStore("types", {
       }
     },
     // این اکشن تمام آپشن‌های تعریف شده برای یک نوع خاص را برمی‌گرداند
-    async fetchOptionsForType(typeId: number) {
+    async fetchOptionsForType(typeId: number, options?: { signal: AbortSignal; throwOnError: true }): Promise<Record<number, string[]>> {
       const config = useRuntimeConfig();
       const { $supabase } = useNuxtApp();
       const url = `${config.public.supabaseUrl}/rest/v1/type_attribute_options?type_id=eq.${typeId}&select=attribute_id,value`;
       try {
-        const response = await axios.get(url, { headers: { apikey: config.public.supabaseKey } });
+        const response = await axios.get(url, { headers: { apikey: config.public.supabaseKey }, signal: options?.signal });
         // داده‌ها را به صورت گروه‌بندی شده بر اساس attribute_id برمی‌گردانیم
         const groupedOptions = response.data.reduce((acc: any, option: any) => {
           if (!acc[option.attribute_id]) {
@@ -233,6 +233,7 @@ export const useTypesStore = defineStore("types", {
         }, {});
         return groupedOptions;
       } catch (error) {
+        if (options?.throwOnError) throw error;
         console.error("Error fetching options for type:", error);
         return {};
       }
