@@ -15,20 +15,20 @@ const columns = [
 <template>
   <footer class="bg-neutral-900 text-white pt-10 pb-4 relative z-20">
     <div class="page-container">
-      <div class="grid grid-cols-2 lg:grid-cols-4 items-start gap-x-6 gap-y-8 mb-10">
+      <div class="grid grid-cols-2 lg:grid-cols-4 items-start gap-x-4 gap-y-8 sm:gap-x-8 mb-10">
         <div class="col-span-2 lg:col-span-1">
           <div class="flex items-center gap-2 mb-3">
             <img src="/images/logo.png" class="h-10 w-auto brightness-0 invert opacity-80" alt="" />
             <p class="text-lg font-bold">{{ business.tradeName }}</p>
           </div>
-          <p class="text-stone-400 text-sm leading-7">فروشگاه اینترنتی لوازم و متریال دکوراسیون خانه.</p>
+          <p class="text-stone-300 text-sm leading-7">فروشگاه اینترنتی لوازم و متریال دکوراسیون خانه.</p>
         </div>
 
-        <nav v-for="column in columns" :key="column.title" :aria-label="column.title">
+        <nav v-for="column in columns" class="min-w-0 border-t border-white/15 pt-3 lg:border-0 lg:pt-0" :key="column.title" :aria-label="column.title">
           <h2 class="font-bold mb-2">{{ column.title }}</h2>
-          <ul class="text-sm text-stone-400">
+          <ul class="text-sm text-stone-300">
             <li v-for="page in column.pages" :key="page.to">
-              <NuxtLink :to="page.to" class="flex items-center min-h-11 md:min-h-9 hover:text-white transition-colors">{{ page.label }}</NuxtLink>
+              <NuxtLink :to="page.to" class="flex items-center min-h-11 py-1 hover:text-white hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-300">{{ page.label }}</NuxtLink>
             </li>
           </ul>
         </nav>
@@ -47,7 +47,7 @@ const columns = [
         فقط محیط توسعه — مقادیر خالی در config/business.ts: {{ missing.join("، ") }}
       </div>
 
-      <p class="border-t border-white/10 pt-4 text-center text-xs text-stone-500">تمامی حقوق این وب‌سایت متعلق به {{ business.tradeName }} است.</p>
+      <p class="border-t border-white/10 pt-4 text-center text-xs text-stone-300">تمامی حقوق این وب‌سایت متعلق به {{ business.tradeName }} است.</p>
     </div>
   </footer>
 </template>
