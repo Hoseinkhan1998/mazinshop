@@ -28,7 +28,7 @@ const otherPages = computed(() => [...shoppingPages, ...companyPages].filter((p)
         </div>
       </article>
 
-      <aside class="lg:sticky lg:top-24 space-y-8 text-sm">
+      <aside class="lg:sticky lg:top-[calc(var(--header-height)+1rem)] space-y-8 text-sm">
         <nav v-if="props.toc?.length" class="hidden lg:block" aria-label="فهرست این صفحه">
           <p class="font-bold text-stone-900 mb-2">در این صفحه</p>
           <ul class="border-s border-brand-200 ps-3 space-y-1">

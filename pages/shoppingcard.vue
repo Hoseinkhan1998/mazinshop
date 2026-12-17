@@ -128,7 +128,7 @@ const handleRemoveItem = (variantId: number) => {
         </div>
       </div>
       <!-- خلاصه سفارش -->
-      <div class="col-span-12 lg:col-span-4 min-w-0 lg:sticky lg:top-28">
+      <div class="col-span-12 lg:col-span-4 min-w-0 lg:sticky lg:top-[calc(var(--header-height)+1rem)]">
         <div class="bg-stone-50 rounded-3xl border border-stone-100 !p-6 shadow-sm">
           <h2 class="text-xl font-bold text-stone-800 mb-6 pb-4 border-b border-dashed border-stone-200">خلاصه سفارش</h2>
 

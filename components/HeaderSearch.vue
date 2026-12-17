@@ -1,213 +1,226 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import { useProductSuggestions } from "~/composables/useProductSuggestions";
 import { useTypesStore } from "~/stores/types";
-import { useProductStore } from "~/stores/products";
+import { searchDestination, suggestionPrice, type SearchProduct } from "~/utils/productSearch";
+import { formatNumber } from "~/utils/format";
 
+const props = defineProps<{ open: boolean }>();
+const emit = defineEmits<{ "update:open": [open: boolean] }>();
 const route = useRoute();
 const router = useRouter();
 const typesStore = useTypesStore();
-const productStore = useProductStore();
-const searchContainer = ref<HTMLElement | null>(null);
+const input = ref<HTMLInputElement>();
+const root = ref<HTMLElement>();
+const form = ref<HTMLFormElement>();
+const panel = ref<HTMLElement>();
+const text = ref("");
+const composing = ref(false);
+const active = ref(-1);
+const listId = useId();
+const fallback = "/images/type-default.jpg";
+const { status, results, clear, search } = useProductSuggestions(async (q, signal) =>
+  (await $fetch<{ products: SearchProduct[] }>("/api/search", { query: { q }, signal })).products,
+);
+const visibleProducts = computed(() => results.value.slice(0, 5));
+const categories = computed(() => {
+  const found = new Map<number, string>();
+  for (const product of results.value) {
+    if (product.type_id == null || found.has(product.type_id)) continue;
+    const name = product.types?.typename ?? typesStore.types.find((type) => type.id === product.type_id)?.typename;
+    if (name) found.set(product.type_id, name);
+  }
+  return [...found].slice(0, 5);
+});
+const announcement = computed(() => {
+  if (status.value === "loading") return "در حال جست‌وجو…";
+  if (status.value === "error") return "جست‌وجو انجام نشد.";
+  if (status.value === "success") return visibleProducts.value.length
+    ? formatNumber(visibleProducts.value.length) + " پیشنهاد محصول"
+    : "محصولی پیدا نشد.";
+  return "";
+});
+const optionId = (index: number) => listId + "-option-" + index;
 
-// ---------- state سرچ ----------
-const searchText = ref("");
-const searchLoading = ref(false);
-const showSearchDropdown = ref(false);
-const searchRawResults = ref<any[]>([]);
+function close() {
+  clear();
+  active.value = -1;
+  emit("update:open", false);
+}
 
-let searchTimeout: any = null;
+function escape() {
+  if (!props.open) return;
+  close();
+  input.value?.focus();
+}
 
-// وقتی متن سرچ عوض می‌شود ⇒ با دی‌بونس سرچ کنیم
-watch(searchText, (val) => {
-  const q = val.trim();
-  if (!q || q.length < 2) {
-    searchRawResults.value = [];
-    showSearchDropdown.value = false;
-    if (searchTimeout) clearTimeout(searchTimeout);
+function update(delay?: number) {
+  active.value = -1;
+  if (composing.value || text.value.trim().length < 2) {
+    close();
     return;
   }
+  emit("update:open", true);
+  search(text.value, delay);
+  void nextTick(sizePanel);
+}
 
-  showSearchDropdown.value = true;
+function clearText() {
+  text.value = "";
+  close();
+  input.value?.focus();
+}
 
-  if (searchTimeout) clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(runSearch, 400);
-});
+function submit(type?: number) {
+  if (composing.value) return;
+  const destination = searchDestination(text.value, type);
+  if (!destination) return;
+  close();
+  void router.push(destination);
+}
 
-const runSearch = async () => {
-  const q = searchText.value.trim();
-  if (!q || q.length < 2) return;
+function select(product: SearchProduct) {
+  close();
+  void router.push({ path: "/products/" + product.id });
+}
 
-  searchLoading.value = true;
-  try {
-    const res = await $fetch<{ products: any[] }>("/api/search", {
-      query: { q, limit: 50 },
-    });
-    searchRawResults.value = res.products || [];
-  } catch (e) {
-    console.error("search error:", e);
-    searchRawResults.value = [];
-  } finally {
-    searchLoading.value = false;
+function onKey(event: KeyboardEvent) {
+  if (event.isComposing || composing.value) return;
+  if (event.key === "Escape" && props.open) {
+    event.preventDefault();
+    event.stopPropagation();
+    close();
   }
-};
-
-// ---------- پیشنهادهای دسته‌بندی بر اساس اولین محصول مچ شده ----------
-const typeSuggestions = computed(() => {
-  const map = new Map<number, { typeId: number; typeName: string; count: number; sampleTitle: string }>();
-
-  for (const p of searchRawResults.value) {
-    const tId = p.type_id as number | null;
-    if (!tId) continue;
-
-    let entry = map.get(tId);
-    if (!entry) {
-      const tName = (p.types && p.types.typename) || typesStore.types.find((t) => t.id === tId)?.typename || "دسته‌بندی نامشخص";
-
-      entry = {
-        typeId: tId,
-        typeName: tName,
-        count: 0,
-        sampleTitle: "",
-      };
-      map.set(tId, entry);
-    }
-
-    entry.count++;
-
-    // اولین محصولی که برای این دسته‌بندی در نتایج هست ⇒ sampleTitle
-    if (!entry.sampleTitle && p.title) {
-      entry.sampleTitle = p.title as string;
-    }
+  const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+  if (direction && text.value.trim().length >= 2) {
+    event.preventDefault();
+    if (!props.open) update();
+    const length = visibleProducts.value.length;
+    if (!length) return;
+    active.value = active.value < 0 && direction < 0 ? length - 1 : (active.value + direction + length) % length;
+    void nextTick(() => document.getElementById(optionId(active.value))?.scrollIntoView({ block: "nearest" }));
   }
-
-  // حداکثر ۵ دسته‌بندی
-  return Array.from(map.values()).slice(0, 5);
-});
-
-// ارسال سرچ با Enter یا کلیک روی آیکون ⇒ سرچ سراسری (بدون type)
-const submitSearch = () => {
-  const q = searchText.value.trim();
-  if (!q) return;
-  showSearchDropdown.value = false;
-  router.push({
-    path: "/products",
-    query: { search: q },
-  });
-};
-
-// کلیک روی پیشنهاد دسته‌بندی ⇒ سرچ داخل همان دسته
-const selectTypeSuggestion = (s: { typeId: number }) => {
-  const q = searchText.value.trim();
-  if (!q) return;
-  showSearchDropdown.value = false;
-  router.push({
-    path: "/products",
-    query: { search: q, type: s.typeId },
-  });
-};
-
-// وقتی روت عوض می‌شود ⇒ دراپ‌داون بسته شود
-watch(
-  () => route.fullPath,
-  () => {
-    showSearchDropdown.value = false;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    const product = props.open ? visibleProducts.value[active.value] : undefined;
+    if (product) select(product);
+    else submit();
   }
-);
+}
 
-const handleClickOutside = (event: MouseEvent) => {
-  if (searchContainer.value && !searchContainer.value.contains(event.target as Node)) {
-    showSearchDropdown.value = false;
-  }
-};
+function dismissOutside(event: Event) {
+  if (props.open && !root.value?.contains(event.target as Node)) close();
+}
 
-onMounted(async () => {
-  document.addEventListener("click", handleClickOutside);
-  // فقط برای این‌که اگر هنوز چیزی لود نشده، استورها آماده باشند
-  if (typesStore.types.length === 0) {
-    await typesStore.fetchTypes();
-  }
-  if (productStore.products.length === 0) {
-    await productStore.fetchProducts();
+function sizePanel() {
+  if (!form.value || !panel.value) return;
+  const viewport = window.visualViewport;
+  const bottom = viewport ? viewport.height + viewport.offsetTop : window.innerHeight;
+  panel.value.style.maxHeight = Math.max(0, bottom - form.value.getBoundingClientRect().bottom - 16) + "px";
+}
+
+function imageFallback(event: Event) {
+  const image = event.target as HTMLImageElement;
+  if (image.getAttribute("src") !== fallback) image.src = fallback;
+}
+
+watch(() => props.open, (open) => {
+  if (!open) {
+    clear();
+    active.value = -1;
   }
 });
+watch(() => route.fullPath, close);
 
-onUnmounted(() => {
-  // پاک کردن لیسنر وقتی کامپوننت از بین میره (خیلی مهمه برای جلوگیری از مموری لیک)
-  document.removeEventListener("click", handleClickOutside);
+onMounted(() => {
+  document.addEventListener("pointerdown", dismissOutside);
+  document.addEventListener("focusin", dismissOutside);
+  window.addEventListener("resize", sizePanel);
+  window.visualViewport?.addEventListener("resize", sizePanel);
+  window.visualViewport?.addEventListener("scroll", sizePanel);
+});
+onBeforeUnmount(() => {
+  clear();
+  document.removeEventListener("pointerdown", dismissOutside);
+  document.removeEventListener("focusin", dismissOutside);
+  window.removeEventListener("resize", sizePanel);
+  window.visualViewport?.removeEventListener("resize", sizePanel);
+  window.visualViewport?.removeEventListener("scroll", sizePanel);
 });
 </script>
 
 <template>
-  <div ref="searchContainer" class="relative flex items-center w-full group">
-    <!-- آیکون سرچ -->
-    <div class="absolute left-2 rounded-full hover:bg-stone-100 cursor-pointer transition-colors duration-200 z-10" @click="submitSearch">
-      <v-icon class="text-stone-500">mdi-magnify</v-icon>
-    </div>
+  <div ref="root" class="relative min-w-0" @keydown.esc="escape">
+    <form ref="form" role="search" class="flex items-center rounded-input border border-brand-300 bg-white focus-within:ring-2 focus-within:ring-primary" @submit.prevent="submit()">
+      <input
+        ref="input"
+        :value="text"
+        type="text"
+        role="combobox"
+        aria-label="جست‌وجوی محصولات"
+        aria-autocomplete="list"
+        :aria-expanded="open"
+        :aria-controls="open ? listId : undefined"
+        :aria-activedescendant="open && active >= 0 ? optionId(active) : undefined"
+        autocomplete="off"
+        placeholder="نام یا کد محصول"
+        class="min-h-11 min-w-0 flex-1 rounded-input ps-3 text-sm text-stone-900 outline-none placeholder:text-stone-600"
+        @input="text = ($event.target as HTMLInputElement).value; if (!composing) update()"
+        @compositionstart="composing = true; close()"
+        @compositionend="composing = false; text = ($event.target as HTMLInputElement).value; update()"
+        @keydown="onKey" />
+      <button v-if="text" type="button" class="grid size-11 shrink-0 place-items-center rounded-control hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary" aria-label="پاک کردن جست‌وجو" @click="clearText">
+        <v-icon icon="mdi-close" aria-hidden="true" />
+      </button>
+      <button type="submit" class="grid size-11 shrink-0 place-items-center rounded-control hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary disabled:text-stone-400" aria-label="نمایش نتایج جست‌وجو" :disabled="!text.trim()">
+        <v-icon icon="mdi-magnify" aria-hidden="true" />
+      </button>
+    </form>
 
-    <!-- اینپوت سرچ -->
-    <input
-      v-model="searchText"
-      @keyup.enter="submitSearch"
-      type="text"
-      placeholder="جستجو در محصولات، دسته‌ها و ..."
-      class="w-full border-0 ring-1 ring-stone-400 text-stone-700 placeholder-stone-400 !rounded-2xl px-4 py-3 pl-12 focus:ring-2 focus:ring-stone-500 shadow-sm transition-all duration-300 ease-in-out outline-none" />
-
-    <!-- دراپ‌داون پیشنهادها -->
-    <Transition name="fade-slide">
-      <div
-        v-if="showSearchDropdown"
-        class="absolute z-50 w-full bg-white border border-stone-100 rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] top-full mt-2 overflow-hidden flex flex-col">
-        <!-- حالت در حال جستجو -->
-        <div v-if="searchLoading" class="flex items-center gap-3 text-stone-400 text-sm justify-center">
-          <v-progress-circular indeterminate color="grey" size="20" width="2" />
-          <span>در حال جستجو...</span>
-        </div>
-
-        <!-- پیشنهادهای دسته‌بندی -->
-        <template v-else>
-          <div class="px-4 py-3 bg-stone-50 text-xs font-bold text-stone-400 border-b border-stone-100">پیشنهادهای دسته‌بندی</div>
-          <div v-if="typeSuggestions.length === 0" class="!p-4 font-semibold text-stone-500 text-sm">موردی یافت نشد.</div>
-          <div v-else>
-            <div
-              v-for="s in typeSuggestions"
-              :key="s.typeId"
-              class="group/item px-4 py-3 cursor-pointer hover:bg-stone-50 transition-colors duration-200 flex items-center justify-between border-b border-stone-50 last:border-0"
-              @mousedown.prevent="selectTypeSuggestion(s)">
-              <div class="flex flex-col gap-1">
-                <!-- اینجا دیگه خود سرچText رو نمی‌نویسیم؛ اسم کامل محصول نمونه رو می‌نویسیم -->
-                <span class="text-stone-800 font-semibold text-sm group-hover/item:text-black transition-colors">
-                  {{ s.sampleTitle || searchText }}
-                </span>
-                <span class="text-xs text-stone-500 flex items-center gap-1">
-                  در دسته‌بندی
-                  <span class="text-stone-700 font-medium bg-stone-200 rounded">
-                    {{ s.typeName }}
-                  </span>
-                </span>
-              </div>
-
-              <span class="text-xs bg-stone-100 text-stone-500 py-1 px-2 rounded-full group-hover/item:bg-white group-hover/item:shadow-sm transition-all">
-                {{ s.count }} کالا
-              </span>
-            </div>
+    <span class="sr-only" role="status">{{ open ? announcement : "" }}</span>
+    <div v-if="open" ref="panel" class="absolute inset-x-0 top-full z-10 mt-2 max-h-[60dvh] overflow-y-auto overscroll-contain rounded-card border border-brand-200 bg-white p-2 text-sm text-stone-800 shadow-overlay">
+      <p v-if="status !== 'success' || !visibleProducts.length" class="px-3 py-2">{{ announcement }}</p>
+      <ul :id="listId" role="listbox" aria-label="پیشنهادهای محصول" :aria-busy="status === 'loading'">
+        <li
+          v-for="(product, index) in visibleProducts"
+          :id="optionId(index)"
+          :key="product.id"
+          role="option"
+          :aria-selected="active === index"
+          class="flex min-h-11 cursor-pointer items-center gap-3 rounded-input p-2 hover:bg-brand-50"
+          :class="{ 'bg-brand-100 outline-1 -outline-offset-1 outline-primary': active === index }"
+          @mousedown.prevent
+          @click="select(product)">
+          <img :src="product.image_urls?.[0] || fallback" alt="" class="size-12 shrink-0 rounded-control object-cover" @error="imageFallback" />
+          <div class="min-w-0 grow">
+            <p class="break-words font-bold">{{ product.title }}</p>
+            <p v-if="product.types?.typename" class="text-xs text-stone-600">{{ product.types.typename }}</p>
+            <UiPriceTag v-bind="suggestionPrice(product)" size="sm" />
           </div>
-        </template>
+        </li>
+      </ul>
+      <div class="mt-1 flex flex-wrap gap-1 border-t border-brand-200 pt-1">
+        <button v-if="status === 'error'" type="button" class="search-action" @click="input?.focus(); update(0)">تلاش دوباره</button>
+        <button v-for="[id, name] in categories" :key="id" type="button" class="search-action" @click="submit(id)">جست‌وجو در {{ name }}</button>
+        <button type="button" class="search-action font-bold" @click="submit()">همهٔ نتایج</button>
       </div>
-    </Transition>
+    </div>
   </div>
 </template>
 
 <style scoped>
-/* انیمیشن برای دراپ‌داون سرچ (از default منتقل شد) */
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.search-action {
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-control);
+  color: var(--color-brand-800);
 }
-
-.fade-slide-enter-from,
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-10px);
+.search-action:hover {
+  background: var(--color-brand-100);
+}
+.search-action:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: -2px;
 }
 </style>

@@ -112,17 +112,9 @@ const canDeleteComment = (comment: CommentWithMeta) => {
 
 const startReply = (comment: CommentWithMeta) => {
   replyingTo.value = comment;
-  const el = document.getElementById("comments");
-  if (el) {
-    const offset = 130; // مقدار فاصله برای جبران ارتفاع هدر و دیده شدن کامل باکس
-    const elementPosition = el.getBoundingClientRect().top;
-    const offsetPosition = elementPosition + window.scrollY - offset;
-
-    window.scrollTo({
-      top: offsetPosition,
-      behavior: "smooth",
-    });
-  }
+  document.getElementById("comments")?.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  });
 };
 
 async function fetchDetails() {
@@ -573,7 +565,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
       <div class="grid grid-cols-12 lg:px-4 gap-y-6 md:gap-x-5 lg:gap-x-6 xl:gap-x-12 lg:py-8 relative">
         <!-- product image -->
         <div class="col-span-12 md:col-span-5 lg:col-span-4 min-w-0">
-          <div class="lg:sticky lg:top-28 transition-all duration-300">
+          <div class="lg:sticky lg:top-[calc(var(--header-height)+1rem)] transition-all duration-300">
             <div class="relative group overflow-hidden rounded-2xl shadow-lg border border-gray-100 bg-white aspect-square">
               <v-carousel v-model="selectedImageIndex" hide-delimiters :show-arrows="thumbnailImages.length > 1 ? 'hover' : false" height="100%" color="primary">
                 <v-carousel-item v-for="(imgUrl, index) in thumbnailImages" :key="index" :src="imgUrl" cover class="cursor-zoom-in" @click="galleryOpen = true"></v-carousel-item>
@@ -643,7 +635,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
           </div>
         </div>
         <!-- CTA -->
-        <div class="col-span-12 lg:col-span-3 min-w-0 lg:sticky lg:top-32 z-20 self-start" data-testid="buy-box">
+        <div class="col-span-12 lg:col-span-3 min-w-0 lg:sticky lg:top-[calc(var(--header-height)+1rem)] z-20 self-start" data-testid="buy-box">
           <div class="bg-gray-100 border border-gray-100 rounded-3xl !p-6 shadow-sm">
             <!-- Status Area (Fixed height to prevent layout shift) -->
             <div class="min-h-[28px] mb-4 flex flex-col justify-center">
@@ -746,7 +738,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
               {{ product.description || "توضیحاتی برای این محصول ارائه نشده است." }}
             </div>
           </div>
-          <section id="comments" class="mt-8 lg:px-4 pb-12">
+          <section id="comments" style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-8 lg:px-4 pb-12">
             <div class="rounded-2xl">
               <!-- هدر -->
               <div class="flex items-center justify-between gap-3">
@@ -926,7 +918,7 @@ const deleteComment = async (comment: CommentWithMeta) => {
           </section>
         </div>
         <!-- CTA -->
-        <div class="hidden lg:block col-span-3 mt-10 sticky top-32 z-20 self-start">
+        <div class="hidden lg:block col-span-3 mt-10 sticky top-[calc(var(--header-height)+1rem)] z-20 self-start">
           <div class="bg-gray-100 border border-gray-100 rounded-3xl !p-6 shadow-sm">
             <h1 class="text-xl font-semibold text-gray-900 leading-tight mb-6 tracking-tight">
               {{ product.title }}

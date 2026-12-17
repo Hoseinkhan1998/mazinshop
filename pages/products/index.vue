@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { matchesProductSearch } from "~/utils/productSearch";
 import { getCardPrice } from "~/utils/pricing";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -470,7 +471,7 @@ const handleScroll = () => {
   const sidebarHeight = sidebarEl.offsetHeight;
   const windowHeight = window.innerHeight;
 
-  const headerOffset = 144;
+  const headerOffset = (document.querySelector("header")?.offsetHeight ?? 112) + 16;
   const bottomPadding = 20;
 
   if (sidebarHeight < windowHeight - headerOffset) {
@@ -523,7 +524,7 @@ onUnmounted(() => {
     <div v-else class="grid grid-cols-12 gap-5 relative">
       <!-- ستون فیلترها -->
       <div class="col-span-12 lg:col-span-3">
-        <div ref="sidebarRef" class="lg:sticky transition-all duration-75 ease-linear" :style="{ top: sidebarTop + 'px' }">
+        <div ref="sidebarRef" class="lg:sticky transition-all duration-75 ease-linear" :style="{ top: 'min(' + sidebarTop + 'px, calc(var(--header-height) + 1rem))' }">
           <button
             type="button"
             class="lg:hidden w-full min-h-12 rounded-2xl border-[1px] border-brand-200 bg-white flex items-center justify-center gap-2 font-bold"
@@ -728,6 +729,7 @@ onUnmounted(() => {
               </figure>
 
               <div class="!p-2 sm:!p-3">
+                <p v-if="hasSearch && !matchesProductSearch(product, searchQuery)" class="text-xs text-stone-600">پیشنهاد فروشگاه</p>
                 <h2 class="text-gray-800 text-sm sm:text-base font-semibold line-clamp-2 h-10 sm:h-12">
                   {{ product.title }}
                 </h2>

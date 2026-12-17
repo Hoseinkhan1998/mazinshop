@@ -81,9 +81,10 @@ export const useAuthStore = defineStore("auth", {
 
     async signOut() {
       const cartStore = useCartStore();
-      cartStore.clearOnLogout();
       const { $supabase } = useNuxtApp();
-      await $supabase.auth.signOut();
+      const { error } = await $supabase.auth.signOut();
+      if (error) throw error;
+      cartStore.clearOnLogout();
       this.user = null;
       this.profile = null;
     },

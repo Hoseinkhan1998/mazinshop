@@ -1,208 +1,234 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import HeaderSearch from "~/components/HeaderSearch.vue";
 import { useAuthStore } from "~/stores/auth";
 import { useCartStore } from "~/stores/cart";
 import { useDevLogin } from "~/composables/useDevLogin";
-import { useGlobalLoading } from "~/composables/useGlobalLoading";
 import { useVisibleTypes } from "~/composables/useVisibleTypes";
+import { formatNumber } from "~/utils/format";
 
-const authStore = useAuthStore();
-const cartStore = useCartStore();
-const { enabled: devLoginEnabled } = useDevLogin();
+defineProps<{ categoryStatus: "loading" | "ready" | "error" }>();
+defineEmits<{ retryCategories: [] }>();
+const auth = useAuthStore();
+const cart = useCartStore();
+const route = useRoute();
 const visibleTypes = useVisibleTypes();
-
-// auth state is read from the client-only session, so gate it until mounted to keep the first client render identical to the SSR HTML (no hydration mismatch)
+const { enabled: devLoginEnabled } = useDevLogin();
 const mounted = ref(false);
-const isLoggedIn = computed(() => mounted.value && authStore.isLoggedIn);
-const isAdmin = computed(() => mounted.value && authStore.isAdmin);
-const displayName = computed(() => authStore.profile?.full_name || "کاربر مهمان");
-const cartCount = computed(() => cartStore.items.length);
+const signedIn = computed(() => mounted.value && auth.isLoggedIn);
+const cartCount = computed(() => mounted.value ? cart.items.length : 0);
+const displayName = computed(() => auth.profile?.full_name || "حساب کاربری");
+const layer = ref<"navigation" | "account" | "search" | null>(null);
+const header = ref<HTMLElement>();
+const menuButton = ref<HTMLButtonElement>();
+const accountButton = ref<HTMLButtonElement>();
+const accountArea = ref<HTMLElement>();
+const cartLink = ref<{ $el: HTMLElement }>();
+const logout = ref(false);
+const signingOut = ref(false);
+const logoutError = ref(false);
+const navId = useId();
+const titleId = useId();
+const accountId = useId();
+let observer: ResizeObserver | undefined;
+let breakpoint: MediaQueryList | undefined;
 
-const { isGlobalLoading: globalLoadingState } = useGlobalLoading();
-const isGlobalLoading = computed(() => mounted.value && globalLoadingState.value);
+const accountLinks = computed(() => [
+  { to: "/information", label: "حساب کاربری" },
+  { to: "/articles", label: "مقاله‌ها" },
+  ...(auth.isAdmin ? [
+    { to: "/editproduct", label: "ویرایش فروشگاه" },
+    { to: "/admin/comments", label: "مدیریت نظرها" },
+    { to: "/admin/articles/create", label: "افزودن مقاله" },
+  ] : []),
+]);
 
-const logoutDialog = ref(false);
-const confirmLogout = () => {
-  authStore.signOut();
-  logoutDialog.value = false;
-};
+function dismissDrawer(restoreFocus = true) {
+  if (layer.value === "navigation") layer.value = null;
+  if (!restoreFocus) return;
+  void nextTick(() => {
+    if (menuButton.value?.offsetWidth) menuButton.value.focus();
+    else cartLink.value?.$el.focus();
+  });
+}
 
-// ---------- hide the category row when scrolling down ----------
-const showSubHeader = ref(true);
-let lastScrollY = 0;
+function openDrawer() {
+  layer.value = "navigation";
+}
 
-const handleScroll = () => {
-  const currentScrollY = window.scrollY;
+function dismissAccount(event: Event) {
+  if (layer.value === "account" && !accountArea.value?.contains(event.target as Node)) layer.value = null;
+}
 
-  // اگر به ابتدای صفحه چسبیده بودیم، حتما نشان بده
-  if (currentScrollY <= 10) {
-    showSubHeader.value = true;
+function accountEscape() {
+  if (layer.value !== "account") return;
+  layer.value = null;
+  accountButton.value?.focus();
+}
+
+function resetLayers() {
+  if (layer.value === "navigation") dismissDrawer();
+  layer.value = null;
+}
+
+function requestLogout() {
+  layer.value = null;
+  logoutError.value = false;
+  accountButton.value?.focus();
+  logout.value = true;
+}
+
+async function confirmLogout() {
+  if (signingOut.value) return;
+  signingOut.value = true;
+  logoutError.value = false;
+  try {
+    await auth.signOut();
+    logout.value = false;
+    await nextTick();
+    cartLink.value?.$el.focus();
+  } catch {
+    logoutError.value = true;
+  } finally {
+    signingOut.value = false;
   }
-  // اسکرول به پایین -> مخفی کردن (بی‌قید و شرط)
-  else if (currentScrollY > lastScrollY) {
-    showSubHeader.value = false;
-  }
-  // اسکرول به بالا -> نشان دادن (بی‌قید و شرط)
-  else if (currentScrollY < lastScrollY) {
-    showSubHeader.value = true;
-  }
+}
 
-  lastScrollY = currentScrollY;
-};
+function measureHeader() {
+  if (header.value) document.documentElement.style.setProperty("--header-height", header.value.offsetHeight + "px");
+}
 
+watch(() => route.fullPath, resetLayers);
 onMounted(() => {
   mounted.value = true;
-  window.addEventListener("scroll", handleScroll);
+  measureHeader();
+  observer = new ResizeObserver(measureHeader);
+  if (header.value) observer.observe(header.value);
+  breakpoint = window.matchMedia("(min-width: 1024px)");
+  breakpoint.addEventListener("change", resetLayers);
+  document.addEventListener("pointerdown", dismissAccount);
+  document.addEventListener("focusin", dismissAccount);
 });
-
-onUnmounted(() => {
-  window.removeEventListener("scroll", handleScroll);
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  breakpoint?.removeEventListener("change", resetLayers);
+  dismissDrawer(false);
+  document.documentElement.style.removeProperty("--header-height");
+  document.removeEventListener("pointerdown", dismissAccount);
+  document.removeEventListener("focusin", dismissAccount);
 });
 </script>
 
 <template>
-  <header class="fixed w-full top-0 z-50 bg-stone-300/80 backdrop-blur-2xl transition-transform duration-300">
-    <nav class="container mx-auto px-4 py-3">
-      <div class="grid grid-cols-12 items-center">
-        <div class="col-span-7 sm:col-span-9 grid grid-cols-12 items-center">
-          <NuxtLink to="/" class="text-xl col-span-4 sm:col-span-2 font-bold text-gray-800">
-            <img src="/images/logo.png" class="h-14 w-20" alt="" />
-          </NuxtLink>
-          <div class="ms-2 col-span-8 sm:col-span-6 flex items-center gap-10">
-            <HeaderSearch />
+  <header ref="header" class="sticky top-0 z-(--z-header) shrink-0 border-b border-brand-200 bg-brand-50 text-brand-900">
+    <div class="page-container grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-2 py-2 lg:gap-x-6">
+      <button ref="menuButton" type="button" class="header-button mobile-menu" aria-label="باز کردن منوی فروشگاه" aria-haspopup="dialog" :aria-controls="layer === 'navigation' ? navId : undefined" :aria-expanded="layer === 'navigation'" :disabled="!mounted" @click="openDrawer">
+        <v-icon icon="mdi-menu" aria-hidden="true" />
+      </button>
+      <NuxtLink to="/" aria-label="صفحهٔ اصلی مزین‌شاپ" class="header-button w-fit justify-self-center lg:col-start-1 lg:justify-self-start">
+        <img src="/images/logo.png" class="h-11 w-20 object-contain" alt="" />
+      </NuxtLink>
+      <div class="col-start-3 row-start-1 flex min-w-0 items-center gap-1 justify-self-end">
+        <div v-if="signedIn" ref="accountArea" class="relative" @keydown.esc="accountEscape">
+          <button ref="accountButton" type="button" class="header-button gap-2 lg:px-2" aria-label="گزینه‌های حساب کاربری" :aria-expanded="layer === 'account'" :aria-controls="layer === 'account' ? accountId : undefined" @click="layer = layer === 'account' ? null : 'account'">
+            <v-icon :icon="auth.isAdmin ? 'mdi-shield-account-outline' : 'mdi-account-circle-outline'" aria-hidden="true" />
+            <span class="hidden max-w-36 truncate text-sm lg:block">{{ displayName }}</span>
+          </button>
+          <div v-if="layer === 'account'" :id="accountId" class="absolute end-0 top-full z-20 mt-2 w-52 max-w-[75vw] rounded-card border border-brand-200 bg-white p-2 text-sm shadow-overlay">
+            <p class="break-words px-3 py-2 font-bold">{{ displayName }}<span v-if="auth.isAdmin"> · مدیر</span></p>
+            <NuxtLink v-for="link in accountLinks" :key="link.to" :to="link.to" class="account-action" @click="layer = null">{{ link.label }}</NuxtLink>
+            <button type="button" class="account-action w-full text-error" @click="requestLogout">خروج از حساب</button>
           </div>
         </div>
-        <!-- name & shoppingcard -->
-        <div class="flex items-center gap-2 sm:gap-3 col-span-5 sm:col-span-3 justify-end">
-          <ClientOnly v-if="isLoggedIn">
-            <div class="relative group/menu">
-              <div tabindex="0" role="button" class="flex items-center gap-2 py-1 border-2 border-neutral-400 border-solid rounded-lg px-2 hov mybg">
-                <v-icon class="text-white !text-2xl">mdi-account-circle</v-icon>
-                <p class="hidden sm:block truncate sm:max-w-40">{{ displayName }}</p>
-              </div>
-              <ul
-                tabindex="0"
-                class="absolute top-full start-0 mt-3 w-48 flex flex-col gap-3 p-2 text-sm leading-[1.5] bg-neutral-100 rounded-lg shadow-xl shadow-neutral-200 z-[999] origin-top invisible opacity-[0] scale-95 transition-[opacity,scale,visibility] duration-200 group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-focus-within/menu:scale-100">
-                <NuxtLink
-                  v-if="isAdmin && $route.path !== '/editproduct'"
-                  to="/editproduct"
-                  class="cursor-pointer hover:!bg-neutral-200 px-4 py-1 transition-all duration-150 flex items-center gap-1 rounded-lg">
-                  <p>ویرایش فروشگاه من</p>
-                  <v-icon class="!text-xl text-yellow-500 transform -rotate-30">mdi-crown</v-icon>
-                </NuxtLink>
-                <NuxtLink
-                  v-if="isAdmin && $route.path !== '/admin/comments'"
-                  to="/admin/comments"
-                  class="cursor-pointer hover:!bg-neutral-200 px-4 py-1 transition-all duration-150 flex items-center gap-1 rounded-lg">
-                  <p>مدیریت کامنت‌ها</p>
-                  <v-icon class="!text-xl text-yellow-500 transform -rotate-30">mdi-crown</v-icon>
-                </NuxtLink>
-                <NuxtLink
-                  v-if="isAdmin && $route.path !== '/admin/articles/create'"
-                  to="/admin/articles/create"
-                  class="cursor-pointer hover:!bg-neutral-200 px-4 py-1 transition-all duration-150 flex items-center gap-1 rounded-lg">
-                  <p>افزودن مقاله</p>
-                  <v-icon class="!text-xl text-yellow-500 transform -rotate-30">mdi-crown</v-icon>
-                </NuxtLink>
-                <NuxtLink to="/articles" class="cursor-pointer hover:!bg-neutral-200 px-4 py-1 transition-all duration-150 rounded-lg">مقاله ها</NuxtLink>
-
-                <NuxtLink to="/information" class="cursor-pointer hover:!bg-neutral-200 px-4 py-1 transition-all duration-150 rounded-lg">ویرایش پروفایل</NuxtLink>
-                <li>
-                  <div
-                    @click="logoutDialog = true"
-                    class="px-4 py-1 bg-red-600 text-white font-semibold hover:bg-red-500 transition-all duration-150 cursor-pointer rounded-md">
-                    خروج
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </ClientOnly>
-
-          <ClientOnly v-if="isAdmin">
-            <div class="relative group">
-              <v-icon class="!text-3xl text-yellow-500 transform -rotate-30">mdi-crown</v-icon>
-              <v-tooltip class="!text-xs" activator="parent" location="bottom"><p class="text-xs">ادمین</p></v-tooltip>
-            </div>
-          </ClientOnly>
-          <!-- سبد خرید: همیشه دیده شود -->
-          <NuxtLink v-else to="/shoppingcard" class="cursor-pointer relative" aria-label="سبد خرید">
-            <ClientOnly>
-              <div v-if="cartCount > 0" class="rounded-full bg-red-500 text-xs flex justify-center items-center text-white absolute -top-2 -right-2 px-1 min-w-[18px] h-[18px]">
-                {{ cartCount }}
-              </div>
-            </ClientOnly>
-            <v-icon class="!text-3xl">mdi-cart-variant</v-icon>
-          </NuxtLink>
-
-          <!-- ورود/خروج -->
-          <ClientOnly>
-            <NuxtLink v-if="!isLoggedIn && devLoginEnabled" to="/login">
-              <div class="bg-stone-600 !text-white rounded-lg hover:bg-stone-500 transition-all duration-150 px-3 py-2 text-sm sm:text-base whitespace-nowrap">ورود / ثبت نام</div>
-            </NuxtLink>
-          </ClientOnly>
-        </div>
+        <NuxtLink v-else-if="mounted && devLoginEnabled" to="/login" class="header-button" aria-label="ورود آزمایشی">
+          <v-icon icon="mdi-login" aria-hidden="true" />
+        </NuxtLink>
+        <NuxtLink ref="cartLink" to="/shoppingcard" class="header-button relative" :aria-label="cartCount ? 'سبد خرید، ' + formatNumber(cartCount) + ' قلم' : 'سبد خرید'">
+          <v-icon icon="mdi-cart-outline" aria-hidden="true" />
+          <span v-if="cartCount" aria-hidden="true" class="absolute end-0 top-0 rounded-full bg-primary px-1 text-xs leading-5 text-white">{{ cartCount > 99 ? "۹۹+" : formatNumber(cartCount) }}</span>
+        </NuxtLink>
       </div>
-      <!-- navigation types -->
-      <div
-        class="col-span-12 flex items-center gap-5 text-sm transition-all duration-300 ease-in-out overflow-hidden"
-        :class="showSubHeader ? 'max-h-20 opacity-100 translate-y-0 mt-2' : 'max-h-0 opacity-0 -translate-y-2 mt-0'">
-        <template v-if="visibleTypes.length">
-          <NuxtLink
-            v-for="type in visibleTypes"
-            :key="type.id"
-            :to="`/products?type=${type.id}`"
-            class="hover-underline-animation right cursor-pointer"
-            :class="{
-              'border-b-2 border-stone-600': $route.path.startsWith('/products') && $route.query.search === undefined && Number($route.query.type) === type.id,
-            }">
-            {{ type.typename }}
-          </NuxtLink>
-        </template>
+      <HeaderSearch class="col-span-3 lg:col-span-1 lg:col-start-2 lg:row-start-1" :open="layer === 'search'" @update:open="layer = $event ? 'search' : layer === 'search' ? null : layer" />
+      <nav aria-label="ناوبری فروشگاه" tabindex="0" class="col-span-3 hidden overflow-x-auto overscroll-x-contain rounded-control border-t border-brand-200 focus-visible:outline-2 focus-visible:outline-primary lg:block">
+        <LayoutNavLinks :categories="visibleTypes" :status="categoryStatus" @retry="$emit('retryCategories')" />
+      </nav>
+    </div>
 
-        <span v-else-if="!isGlobalLoading" class="text-gray-400 text-xs"> بارگذاری دسته‌بندی‌ها... </span>
-      </div>
-    </nav>
+    <ClientOnly>
+      <v-dialog
+        :model-value="layer === 'navigation'"
+        content-class="store-drawer"
+        :transition="false"
+        :aria-labelledby="titleId"
+        @update:model-value="!$event && dismissDrawer()">
+        <section :id="navId" dir="rtl" class="h-full overflow-y-auto overscroll-contain border-e border-brand-200 bg-brand-50 p-4 text-brand-900 shadow-overlay">
+          <div class="flex items-center justify-between gap-2 border-b border-brand-200 pb-2">
+            <h2 :id="titleId" class="text-lg font-bold">منوی فروشگاه</h2>
+            <button type="button" class="header-button" aria-label="بستن منوی فروشگاه" @click="dismissDrawer()">
+              <v-icon icon="mdi-close" aria-hidden="true" />
+            </button>
+          </div>
+          <nav aria-label="دسته‌ها و پیوندهای فروشگاه" class="pt-2" @click="($event.target as HTMLElement).closest('a') && dismissDrawer()">
+            <LayoutNavLinks :categories="visibleTypes" :status="categoryStatus" vertical @retry="$emit('retryCategories')" />
+          </nav>
+        </section>
+      </v-dialog>
+    </ClientOnly>
 
     <ClientOnly>
       <UiConfirmDialog
-        v-model="logoutDialog"
-        title="تایید خروج"
-        message="آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟"
+        v-model="logout"
+        title="تأیید خروج"
+        :message="logoutError ? 'خروج انجام نشد. دوباره تلاش کنید یا انصراف دهید.' : 'آیا می‌خواهید از حساب کاربری خود خارج شوید؟'"
         confirm-label="خروج"
         tone="danger"
+        :loading="signingOut"
+        @cancel="accountButton?.focus()"
         @confirm="confirmLogout" />
     </ClientOnly>
   </header>
 </template>
 
-<style scoped>
-.hover-underline-animation {
-  display: inline-block;
-  position: relative;
-}
-
-.hover-underline-animation::after {
-  content: "";
+<style>
+.v-dialog > .v-overlay__content.store-drawer {
   position: absolute;
-  width: 100%;
-  transform: scaleX(0);
-  height: 2px;
-  bottom: 0;
-  left: 0;
-  background-color: #6d5842d2;
-  transition: transform 0.25s ease-out;
+  inset-block: 0;
+  right: 0;
+  width: min(20rem, 90vw);
+  max-width: none;
+  max-height: none;
+  margin: 0;
 }
+</style>
 
-.hover-underline-animation:hover::after {
-  transform: scaleX(1);
+<style scoped>
+.header-button {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
 }
-
-.hover-underline-animation.right::after {
-  transform-origin: bottom left;
+@media (min-width: 1024px) {
+  .mobile-menu {
+    display: none;
+  }
 }
-
-.hover-underline-animation.right:hover::after {
-  transform-origin: bottom right;
+.account-action {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: var(--radius-control);
+  padding-inline: 0.75rem;
+}
+.header-button:hover,
+.account-action:hover {
+  background: var(--color-brand-100);
+}
+.header-button:focus-visible,
+.account-action:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: -2px;
 }
 </style>

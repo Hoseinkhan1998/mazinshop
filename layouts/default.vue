@@ -20,24 +20,31 @@ const { isGlobalLoading: globalLoadingState } = useGlobalLoading();
 // pages flip this state during SSR setup, after the layout was already rendered; gate it until mounted so hydration matches the server HTML
 const isGlobalLoading = computed(() => mounted.value && globalLoadingState.value);
 
-onMounted(async () => {
+const categoryStatus = ref<"loading" | "ready" | "error">("loading");
+
+async function loadCategories() {
+  categoryStatus.value = "loading";
+  try {
+    if (!typesStore.types.length && typesStore.typesLastFetchedAt === null) await typesStore.fetchTypes();
+    if (!productStore.products.length && productStore.productsLastFetchedAt === null) await productStore.fetchProducts();
+    categoryStatus.value = typesStore.typesLastFetchedAt !== null || typesStore.types.length ? "ready" : "error";
+  } catch {
+    categoryStatus.value = "error";
+  }
+}
+
+onMounted(() => {
   mounted.value = true;
   cartStore.initializeCart();
-
-  if (typesStore.types.length === 0) {
-    await typesStore.fetchTypes();
-  }
-  if (productStore.products.length === 0) {
-    await productStore.fetchProducts();
-  }
+  void loadCategories();
 });
 </script>
 
 <template>
   <div class="relative min-h-screen flex flex-col overflow-x-clip">
-    <LayoutHeader v-if="showHeader" />
+    <LayoutHeader v-if="showHeader" :category-status="categoryStatus" @retry-categories="loadCategories" />
 
-    <main class="flex-1 flex flex-col" :class="{ 'pt-(--header-height)': showHeader }">
+    <main class="flex-1 flex flex-col">
       <div v-if="isGlobalLoading" class="w-full h-[90vh] !pb-24 flex items-center justify-center bg-white">
         <AppLoader />
       </div>

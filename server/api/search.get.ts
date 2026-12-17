@@ -1,57 +1,20 @@
-// server/api/search.get.ts
 import { getQuery, createError } from "h3";
 import { getAdminClient } from "~/server/utils/supabaseAdmin";
+import { parseSuggestionQuery, productSearchFilter } from "~/server/utils/searchFilter";
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
-  const qRaw = (query.q as string | undefined) || "";
-  const q = qRaw.trim();
+  const input = parseSuggestionQuery(query.q, query.limit);
+  if (!input) throw createError({ statusCode: 400, message: "درخواست جست‌وجو معتبر نیست." });
+  if (input.q.length < 2) return { products: [] };
 
-  // حداقل دو کاراکتر برای سرچ
-  if (!q || q.length < 2) {
-    return { products: [] };
-  }
-
-  // limit برای پیشنهادها یا لیست کامل
-  const limitParam = query.limit as string | undefined;
-  const limit = Math.min(parseInt(limitParam || "50", 10) || 50, 100);
-
-  const supabase = getAdminClient();
-
-  // سرچ روی عنوان محصول و کد محصول
-  const { data, error } = await supabase
+  const { data, error } = await getAdminClient()
     .from("products")
-    .select(
-      `
-      id,
-      title,
-      product_code,
-      type_id,
-      image_urls,
-      created_at,
-      product_variants (
-        id,
-        price
-      ),
-      types (
-        id,
-        typename
-      )
-    `
-    )
-    .or(`title.ilike.%${q}%,product_code.ilike.%${q}%`)
+    .select("id,title,product_code,type_id,image_urls,created_at,product_variants(id,price,discounted_price,discount_percent,stock_quantity),types(id,typename)")
+    .or(productSearchFilter(input.q))
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(input.limit);
 
-  if (error) {
-    console.error("search error:", error);
-    throw createError({
-      statusCode: 500,
-      statusMessage: "خطا در جستجو",
-    });
-  }
-
-  return {
-    products: data || [],
-  };
+  if (error) throw createError({ statusCode: 500, message: "جست‌وجوی محصولات انجام نشد." });
+  return { products: data ?? [] };
 });

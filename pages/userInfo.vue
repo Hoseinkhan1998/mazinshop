@@ -417,7 +417,7 @@ const deleteAddress = async () => {
 
     <div class="grid grid-cols-12 gap-6">
       <!-- راست: آدرس/فرم -->
-      <div class="col-span-12 lg:col-span-7 sticky top-36 h-fit">
+      <div class="col-span-12 lg:col-span-7 lg:sticky lg:top-[calc(var(--header-height)+1rem)] h-fit">
         <!-- حالت انتخاب آدرس‌های موجود -->
         <div v-if="mode === 'select'">
           <div class="flex items-center justify-between mb-4">
@@ -546,7 +546,7 @@ const deleteAddress = async () => {
       </div>
 
       <!-- چپ: فاکتور خرید -->
-      <div class="col-span-12 lg:col-span-4 sticky top-28 h-fit">
+      <div class="col-span-12 lg:col-span-4 lg:sticky lg:top-[calc(var(--header-height)+1rem)] h-fit">
         <div class="bg-stone-50 rounded-3xl border border-stone-100 !p-6 shadow-sm">
           <h2 class="text-xl font-black text-stone-800 mb-6 pb-4 border-b border-dashed border-stone-200">فاکتور پرداخت</h2>
 
