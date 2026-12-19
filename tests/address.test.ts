@@ -6,6 +6,8 @@ import {
   postalCodeRule,
   isAddressSelfRecipient,
   formatAddressLine,
+  canSubmitAddressForm,
+  sanitizeRedirectPath,
 } from "~/utils/address";
 
 describe("normalizeDigits & normalizePostalCode", () => {
@@ -89,5 +91,46 @@ describe("formatAddressLine", () => {
         unit: "",
       }),
     ).toBe("اصفهان، کاشان، بلوار امیرکبیر، پلاک 8");
+  });
+});
+
+describe("canSubmitAddressForm", () => {
+  const baseForm = {
+    title: "منزل",
+    province: "تهران",
+    city: "تهران",
+    street_address: "ولیعصر",
+    plaque: "12",
+    postal_code: "۱۷۴۵۶۹۳۹۹۳",
+    recipient_name: "",
+    phone: "",
+    notSelfRecipient: false,
+  };
+
+  it("allows self-recipient submission when profile name is empty and recipient_name is typed", () => {
+    expect(canSubmitAddressForm(baseForm, "", "09358203460")).toBe(false);
+    expect(canSubmitAddressForm({ ...baseForm, recipient_name: "حسین مزینانی" }, "", "09358203460")).toBe(true);
+  });
+
+  it("allows self-recipient submission when profile name and phone are already present", () => {
+    expect(canSubmitAddressForm(baseForm, "حسین مزینانی", "09358203460")).toBe(true);
+  });
+
+  it("requires both name and valid mobile when notSelfRecipient is true", () => {
+    expect(canSubmitAddressForm({ ...baseForm, notSelfRecipient: true, recipient_name: "سارا" }, "حسین", "09358203460")).toBe(false);
+    expect(
+      canSubmitAddressForm({ ...baseForm, notSelfRecipient: true, recipient_name: "سارا", phone: "09123456789" }, "حسین", "09358203460"),
+    ).toBe(true);
+  });
+});
+
+describe("sanitizeRedirectPath", () => {
+  it("allows safe internal paths and rejects open redirects", () => {
+    expect(sanitizeRedirectPath("/userInfo")).toBe("/userInfo");
+    expect(sanitizeRedirectPath("/products/74#comments")).toBe("/products/74#comments");
+    expect(sanitizeRedirectPath("//evil.com")).toBe("/");
+    expect(sanitizeRedirectPath("/\\evil.com")).toBe("/");
+    expect(sanitizeRedirectPath("https://evil.com")).toBe("/");
+    expect(sanitizeRedirectPath("")).toBe("/");
   });
 });

@@ -102,3 +102,40 @@ export function formatAddressLine(addr: {
   ].filter(Boolean);
   return parts.join("، ");
 }
+
+/**
+ * Checks whether an address form has all required valid values, including when
+ * `profileName` or `profilePhone` is missing for a self-recipient.
+ */
+export function canSubmitAddressForm(
+  form: Pick<AddressFormValues, "title" | "province" | "city" | "street_address" | "plaque" | "postal_code" | "recipient_name" | "phone" | "notSelfRecipient">,
+  profileName?: string | null,
+  profilePhone?: string | null,
+): boolean {
+  const baseValid =
+    form.title.trim() &&
+    form.province.trim() &&
+    form.city.trim() &&
+    form.street_address.trim() &&
+    form.plaque.trim() &&
+    isValidIranPostalCode(form.postal_code);
+
+  if (!baseValid) return false;
+
+  const trimmedProfileName = String(profileName ?? "").trim();
+  const needsName = form.notSelfRecipient || !trimmedProfileName;
+  const needsPhone = form.notSelfRecipient || !normalizeIranMobile(profilePhone);
+
+  const hasName = needsName ? Boolean(form.recipient_name.trim()) : Boolean(trimmedProfileName);
+  const hasPhone = needsPhone ? Boolean(normalizeIranMobile(form.phone)) : true;
+  return hasName && hasPhone;
+}
+
+/** Allows same-origin relative redirect paths only (blocks //evil.com and /\evil.com). */
+export function sanitizeRedirectPath(raw: string | null | undefined, fallback: string = "/"): string {
+  const value = String(raw ?? "").trim();
+  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
+    return fallback;
+  }
+  return value;
+}

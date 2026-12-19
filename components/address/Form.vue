@@ -2,6 +2,7 @@
 import { ref, computed, watch } from "vue";
 import { normalizeIranMobile, mobileRule } from "~/utils/phone";
 import {
+  canSubmitAddressForm,
   isValidIranPostalCode,
   normalizePostalCode,
   postalCodeRule,
@@ -60,27 +61,10 @@ const requiredRule = (label: string) => (v: string) => Boolean(String(v ?? "").t
 const phoneRules = [mobileRule];
 const postalRules = [postalCodeRule];
 
+const needsContactName = computed(() => localForm.value.notSelfRecipient || !props.profileName.trim());
 const needsContactPhone = computed(() => localForm.value.notSelfRecipient || !normalizeIranMobile(props.profilePhone));
 
-const canSubmit = computed(() => {
-  const f = localForm.value;
-  const baseValid =
-    f.title.trim() &&
-    f.province.trim() &&
-    f.city.trim() &&
-    f.street_address.trim() &&
-    f.plaque.trim() &&
-    isValidIranPostalCode(f.postal_code);
-
-  if (!baseValid) return false;
-
-  if (f.notSelfRecipient) {
-    return Boolean(f.recipient_name.trim() && normalizeIranMobile(f.phone));
-  }
-  const hasName = Boolean(props.profileName.trim());
-  const hasPhone = needsContactPhone.value ? Boolean(normalizeIranMobile(f.phone)) : true;
-  return hasName && hasPhone;
-});
+const canSubmit = computed(() => canSubmitAddressForm(localForm.value, props.profileName, props.profilePhone));
 
 function onPostalInput(val: string) {
   localForm.value.postal_code = normalizePostalCode(val);
@@ -90,7 +74,7 @@ function handleSubmit() {
   if (!canSubmit.value || props.saving) return;
 
   const f = localForm.value;
-  const finalRecipientName = f.notSelfRecipient ? f.recipient_name.trim() : props.profileName.trim();
+  const finalRecipientName = needsContactName.value ? f.recipient_name.trim() : props.profileName.trim();
   const rawPhone = needsContactPhone.value ? f.phone : props.profilePhone;
   const finalPhone = normalizeIranMobile(rawPhone) || "";
   const postalCode = normalizePostalCode(f.postal_code);
@@ -196,14 +180,14 @@ function handleSubmit() {
         label="گیرنده خودم نیستم" />
     </div>
 
-    <div v-if="localForm.notSelfRecipient || needsContactPhone" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div v-if="needsContactName || needsContactPhone" class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <v-text-field
-        v-if="localForm.notSelfRecipient"
+        v-if="needsContactName"
         v-model="localForm.recipient_name"
-        label="نام و نام خانوادگی گیرنده *"
+        :label="localForm.notSelfRecipient ? 'نام و نام خانوادگی گیرنده *' : 'نام و نام خانوادگی *'"
         variant="outlined"
         density="comfortable"
-        :rules="[requiredRule('نام گیرنده')]"
+        :rules="[requiredRule(localForm.notSelfRecipient ? 'نام گیرنده' : 'نام و نام خانوادگی')]"
         hide-details="auto"
         required />
 

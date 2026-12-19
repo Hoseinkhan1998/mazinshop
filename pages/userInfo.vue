@@ -173,14 +173,15 @@ const handleSaveAddress = async (submitted: AddressSubmitPayload) => {
   try {
     const token = await getToken();
 
-    // Sync profile full_name when self-recipient updated it
+    // Sync profile full_name when self-recipient provided or updated it
     if (!submitted.notSelfRecipient) {
-      const newName = personal.value.full_name.trim();
+      const newName = submitted.recipient_name.trim();
       const oldName = authStore.profile?.full_name?.trim() || "";
       const userId = authStore.user?.id;
       if (userId && newName && newName !== oldName) {
         await $supabase.from("profiles").update({ full_name: newName }).eq("id", userId);
         await authStore.fetchUser();
+        personal.value.full_name = newName;
       }
     }
 
