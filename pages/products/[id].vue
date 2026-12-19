@@ -295,6 +295,7 @@ const recoveryVariant = computed<ProductVariant | null>(() => {
 function applyRecoveryVariant() {
   const target = recoveryVariant.value;
   if (!target) return;
+  userChangedSelection = true;
   selectedOptions.value = extractVariableSelection(target, categorized.value.variableNames);
   quantity.value = reconcileQuantityForVariant(target, cartStore.items);
   addedToCart.value = false;
@@ -519,13 +520,6 @@ watch(
   { deep: true },
 );
 
-// Keep cart/quantity consistent if image changes or selection resets outside init
-watch(selectedImageIndex, () => {
-  if (!isInitializingSelection) {
-    addedToCart.value = false;
-  }
-});
-
 // ---------- Comments ----------
 const productComments = computed<CommentWithMeta[]>(() => commentsStore.commentsByProduct[productId.value] || []);
 const commentsLoading = computed(() => Boolean(commentsStore.loadingByProduct[productId.value]));
@@ -574,9 +568,10 @@ async function submitComment() {
 
 function handleLoginRedirect() {
   loginDialog.value = false;
+  const basePath = route.fullPath.split("#")[0];
   router.push({
     path: "/login",
-    query: { redirect: `${route.fullPath}#comments` },
+    query: { redirect: `${basePath}#comments` },
   });
 }
 
@@ -631,7 +626,8 @@ async function confirmDeleteComment() {
 </script>
 
 <template>
-  <div class="page-container py-4 pb-24 md:py-6 md:pb-10 lg:py-8">
+  <div>
+    <div class="page-container py-4 pb-6 md:py-6 md:pb-10 lg:py-8">
     <!-- Loading state -->
     <div v-if="!firstLoadDone || loadState === 'loading'" class="grid grid-cols-1 gap-6 md:grid-cols-12" aria-busy="true" aria-label="در حال بارگذاری اطلاعات محصول">
       <div class="md:col-span-6 lg:col-span-4">
@@ -730,7 +726,7 @@ async function confirmDeleteComment() {
                   <v-icon icon="mdi-chevron-left" size="24" aria-hidden="true" />
                 </button>
                 <span class="pointer-events-none absolute bottom-3 end-3 rounded-full bg-stone-900/70 px-2.5 py-1 text-xs font-bold text-[#fff]">
-                  {{ formatNumber(selectedImageIndex + 1) }} / {{ formatNumber(galleryImages.length) }}
+                  {{ formatNumber(selectedImageIndex + 1) }} از {{ formatNumber(galleryImages.length) }}
                 </span>
               </template>
             </div>
@@ -1152,12 +1148,14 @@ async function confirmDeleteComment() {
           </NuxtLink>
         </div>
       </div>
+    </div>
+    </div>
 
-      <!-- Mobile Sticky Purchase Bar -->
-      <div
-        v-if="loadState === 'ok' && product"
-        data-testid="mobile-buy-bar"
-        class="mobile-buy-bar fixed inset-x-0 bottom-0 z-(--z-bottom-bar) border-t border-brand-200 bg-[#fff]/95 px-4 pt-2.5 shadow-overlay backdrop-blur-sm md:hidden">
+    <!-- Mobile Sticky Purchase Bar (stops cleanly above footer, zero overlap) -->
+    <div
+      v-if="loadState === 'ok' && product"
+      data-testid="mobile-buy-bar"
+      class="mobile-buy-bar sticky bottom-0 z-(--z-bottom-bar) border-t border-brand-200 bg-[#fff]/95 px-4 pt-2.5 shadow-overlay backdrop-blur-sm md:hidden">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
             <UiPriceTag
@@ -1185,7 +1183,6 @@ async function confirmDeleteComment() {
           </v-btn>
         </div>
       </div>
-    </div>
 
     <!-- Guest Login Notice Dialog -->
     <UiResponsiveDialog v-model="loginDialog" title="ورود به حساب کاربری" :max-width="420">
