@@ -95,8 +95,7 @@ function better(a: DbRow, b: DbRow) {
 
 function toImage(product: DbRow["products"]): string {
   const urls = Array.isArray(product?.image_urls) ? product!.image_urls : [];
-  // اگر فایل پیش‌فرض محصول داری، این مسیر رو همون کن
-  return urls?.[0] || "/images/product-default.jpg";
+  return urls?.[0] || "/images/type-default.jpg";
 }
 
 function toCard(r: DbRow): HomeDiscountCard {
