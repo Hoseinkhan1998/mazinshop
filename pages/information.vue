@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { normalizeIranMobile, mobileRule, optionalMobileRule } from "~/utils/phone";
 import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import axios from "axios";
@@ -7,9 +6,20 @@ import { useAuthStore } from "~/stores/auth";
 import { useCartStore } from "~/stores/cart";
 import { useToast } from "~/composables/useToast";
 import { useGlobalLoading } from "~/composables/useGlobalLoading";
+import { normalizeIranMobile, optionalMobileRule } from "~/utils/phone";
+import {
+  isAddressSelfRecipient,
+  type AddressRecord,
+  type AddressFormValues,
+  type AddressSubmitPayload,
+} from "~/utils/address";
 
 definePageMeta({
   middleware: "authenticated",
+});
+
+useHead({
+  title: "اطلاعات حساب کاربری | مزین شاپ",
 });
 
 const { $supabase, $config } = useNuxtApp();
@@ -17,103 +27,61 @@ const authStore = useAuthStore();
 const cartStore = useCartStore();
 const router = useRouter();
 const { trigger: showToast } = useToast();
-
 const { setGlobalLoading } = useGlobalLoading();
+
 const firstLoadDone = ref(false);
-setGlobalLoading(true);
-
-const confirmDeleteOpen = ref(false);
-const personalFullName = ref(authStore.profile?.full_name || "");
-const personalPhone = ref<string>("");
-const personalNameError = ref<string>("");
-const savingPersonal = ref(false);
-const personal = ref({
-  full_name: "",
-  phone: "",
-});
-
-const addressIdToDelete = ref<number | null>(null);
-
-type Address = {
-  id: number;
-  created_at: string;
-  user_id: string;
-  title: string;
-  recipient_name: string;
-  province: string;
-  city: string;
-  street_address: string;
-  plaque: string;
-  unit: string | null;
-  postal_code: string;
-  phone: string;
-  email: string | null;
-  is_default: boolean;
-};
-
-const loading = ref(true);
-const addresses = ref<Address[]>([]);
+const loadingAddresses = ref(true);
+const addressLoadError = ref<string | null>(null);
+const addresses = ref<AddressRecord[]>([]);
 const mode = ref<"list" | "create">("list");
 const editingAddressId = ref<number | null>(null);
-const notSelfRecipient = ref(false);
 
-// فرم آدرس جدید
-const form = ref({
+const personalFullName = ref(authStore.profile?.full_name || "");
+const personalPhone = ref(authStore.profile?.phone_number || "");
+const personalNameError = ref("");
+const savingPersonal = ref(false);
+
+const savingAddress = ref(false);
+const deletingAddress = ref(false);
+const settingDefaultId = ref<number | null>(null);
+
+const confirmDeleteOpen = ref(false);
+const addressIdToDelete = ref<number | null>(null);
+
+const emptyFormValues = (): AddressFormValues => ({
   title: "",
   province: "",
   city: "",
-  recipient_name: "",
   street_address: "",
   plaque: "",
   unit: "",
   postal_code: "",
-  phone: "",
   email: "",
-});
-const formErrors = ref<Record<string, string>>({});
-
-// ===== Helpers =====
-const formatNumber = (n: number) => n.toLocaleString("fa-IR");
-const canSubmit = computed(() => {
-  const f = form.value;
-  const baseFilled = f.title.trim() && f.province.trim() && f.city.trim() && f.street_address.trim() && f.plaque.trim() && f.postal_code.trim();
-
-  if (!baseFilled) return false;
-
-  if (notSelfRecipient.value) {
-    // گیرنده کس دیگری است → این دو باید پر شوند
-    return f.recipient_name.trim() && !!normalizeIranMobile(f.phone);
-  } else {
-    // گیرنده خود کاربر است → باید اطلاعات فردی کامل باشد
-    return personal.value.full_name.trim() && (needsContactPhone.value ? !!normalizeIranMobile(f.phone) : true);
-  }
+  recipient_name: "",
+  phone: "",
+  notSelfRecipient: false,
 });
 
-const phoneRules = [mobileRule];
-// the recipient phone is typed in the address form when the recipient is someone else, or when the profile has no (valid) phone
-const needsContactPhone = computed(() => notSelfRecipient.value || !normalizeIranMobile(personal.value.phone));
+const formInitialValues = ref<AddressFormValues>(emptyFormValues());
 
-const postalCodeRules = [(v: string) => !!v || "کد پستی الزامی است", (v: string) => v.length === 10 || "کد پستی باید 10 رقم باشد"];
+setGlobalLoading(true);
 
-const personalNameRules = [
-  (v: string) => {
-    if (!notSelfRecipient.value && !v?.trim()) {
-      return "لطفاً نام و نام خانوادگی خود را وارد کنید.";
-    }
-    return true;
-  },
-];
+const isBusy = computed(() => savingAddress.value || deletingAddress.value || settingDefaultId.value !== null);
+
+const getToken = async (): Promise<string> => {
+  const {
+    data: { session },
+  } = await $supabase.auth.getSession();
+  const token = session?.access_token;
+  if (!token) throw new Error("User not authenticated");
+  return token;
+};
 
 const loadAddresses = async () => {
-  setGlobalLoading(true);
-  loading.value = true;
+  loadingAddresses.value = true;
+  addressLoadError.value = null;
   try {
-    const {
-      data: { session },
-    } = await $supabase.auth.getSession();
-    const token = session?.access_token;
-    if (!token) throw new Error("User not authenticated");
-
+    const token = await getToken();
     const url = `${$config.public.supabaseUrl}/rest/v1/addresses?select=*&order=is_default.desc,created_at.desc`;
     const { data } = await axios.get(url, {
       headers: {
@@ -122,19 +90,13 @@ const loadAddresses = async () => {
       },
     });
 
-    addresses.value = data;
-    // اگر آدرسی هست، یکی رو انتخاب کن (اولویت با is_default=true)
-    if (addresses.value.length > 0) {
-      mode.value = "list";
-    } else {
-      mode.value = "create";
-    }
+    addresses.value = Array.isArray(data) ? data : [];
+    mode.value = addresses.value.length > 0 ? "list" : "create";
   } catch (e) {
-    console.error(e);
-    showToast("خطا در دریافت آدرس‌ها", "error");
-    mode.value = "create";
+    console.error("loadAddresses error:", e);
+    addressLoadError.value = "دریافت آدرس‌های ذخیره‌شده با خطا مواجه شد. لطفاً دوباره تلاش کنید.";
   } finally {
-    loading.value = false;
+    loadingAddresses.value = false;
     firstLoadDone.value = true;
     setGlobalLoading(false);
   }
@@ -145,152 +107,147 @@ onMounted(async () => {
   if (!authStore.profile) {
     await authStore.fetchUser();
   }
-
+  personalFullName.value = authStore.profile?.full_name || "";
   personalPhone.value = authStore.profile?.phone_number || "";
-  personal.value.full_name = authStore.profile?.full_name || "";
-  personal.value.phone = authStore.profile?.phone_number || "";
-
   await loadAddresses();
 });
 
-// اگر وسط کار لاگ‌اوت شد، به لاگین برگرد
 watch(
   () => authStore.isLoggedIn,
   (is) => {
     if (!is) router.replace({ path: "/login", query: { redirect: "/information" } });
-  }
+  },
 );
 
 watch(
   () => authStore.profile,
   (profile) => {
-    if (profile) {
-      if (!personalPhone.value) {
-        personalPhone.value = profile.phone_number || "";
-      }
-      if (!personalFullName.value && profile.full_name) {
-        personalFullName.value = profile.full_name;
-      }
+    if (!profile) return;
+    if (!personalFullName.value && profile.full_name) {
+      personalFullName.value = profile.full_name;
+    }
+    if (!personalPhone.value && profile.phone_number) {
+      personalPhone.value = profile.phone_number;
     }
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 const savePersonalInfo = async () => {
   personalNameError.value = "";
+  const trimmedName = personalFullName.value.trim();
 
-  if (!personalFullName.value.trim()) {
+  if (!trimmedName) {
     personalNameError.value = "لطفاً نام و نام خانوادگی خود را وارد کنید.";
     showToast("لطفاً نام و نام خانوادگی خود را وارد کنید.", "error");
     return;
   }
 
-  try {
-    savingPersonal.value = true;
+  const phoneNorm = personalPhone.value.trim() ? normalizeIranMobile(personalPhone.value) : null;
+  if (personalPhone.value.trim() && !phoneNorm) {
+    showToast("شماره موبایل نامعتبر است (مثال: 09123456789).", "error");
+    return;
+  }
 
+  if (savingPersonal.value) return;
+  savingPersonal.value = true;
+  try {
     const {
       data: { session },
     } = await $supabase.auth.getSession();
     if (!session?.user) throw new Error("User not authenticated");
 
-    const phoneNorm = normalizeIranMobile(personalPhone.value);
-    if (personalPhone.value.trim() && !phoneNorm) {
-      showToast("شماره موبایل نامعتبر است (مثال: 09123456789).", "error");
-      return;
-    }
-
-    const { error } = await $supabase.from("profiles").update({ full_name: personalFullName.value.trim(), phone_number: phoneNorm }).eq("id", session.user.id);
+    const { error } = await $supabase
+      .from("profiles")
+      .update({ full_name: trimmedName, phone_number: phoneNorm })
+      .eq("id", session.user.id);
 
     if (error) throw error;
+
+    personalFullName.value = trimmedName;
     personalPhone.value = phoneNorm || "";
-    personal.value.phone = phoneNorm || "";
-
-    // استور auth را به‌روز می‌کنیم تا هدر هم آپدیت شود
     await authStore.fetchUser();
-
     showToast("اطلاعات فردی با موفقیت ذخیره شد.", "success");
   } catch (e) {
-    console.error(e);
+    console.error("savePersonalInfo error:", e);
     showToast("خطا در ذخیره اطلاعات فردی.", "error");
   } finally {
     savingPersonal.value = false;
   }
 };
 
-// ذخیره آدرس جدید
-const saveAddress = async () => {
-  formErrors.value = {};
+const goAddNew = () => {
+  editingAddressId.value = null;
+  formInitialValues.value = emptyFormValues();
+  mode.value = "create";
+};
 
-  if (!canSubmit.value) {
-    showToast("لطفاً تمام فیلدهای الزامی را پر کنید.", "error");
-    return;
+const startEditAddress = (addr: AddressRecord) => {
+  editingAddressId.value = addr.id;
+  const isSelf = isAddressSelfRecipient(addr, {
+    full_name: personalFullName.value,
+    phone_number: personalPhone.value,
+  });
+
+  formInitialValues.value = {
+    title: addr.title || "",
+    province: addr.province || "",
+    city: addr.city || "",
+    street_address: addr.street_address || "",
+    plaque: addr.plaque || "",
+    unit: addr.unit || "",
+    postal_code: addr.postal_code || "",
+    email: addr.email || "",
+    notSelfRecipient: !isSelf,
+    recipient_name: isSelf ? "" : addr.recipient_name || "",
+    phone: isSelf ? "" : addr.phone || "",
+  };
+  mode.value = "create";
+};
+
+const cancelForm = () => {
+  editingAddressId.value = null;
+  if (addresses.value.length > 0) {
+    mode.value = "list";
   }
+};
 
+const handleSaveAddress = async (submitted: AddressSubmitPayload) => {
+  if (savingAddress.value) return;
+  savingAddress.value = true;
   try {
-    const {
-      data: { session },
-    } = await $supabase.auth.getSession();
-    const token = session?.access_token;
-    if (!token) throw new Error("User not authenticated");
+    const token = await getToken();
 
-    // تعیین گیرنده نهایی بر اساس toggle
-    const finalRecipientName = notSelfRecipient.value ? form.value.recipient_name.trim() : personal.value.full_name.trim();
-
-    const finalRecipientPhone = normalizeIranMobile(needsContactPhone.value ? form.value.phone : personal.value.phone) || "";
-
-    if (!finalRecipientName) {
-      showToast("نام گیرنده الزامی است.", "error");
-      return;
-    }
-    if (!finalRecipientPhone) {
-      showToast("شماره موبایل گیرنده نامعتبر است (مثال: 09123456789).", "error");
-      return;
-    }
-
-    if (form.value.postal_code.length !== 10) {
-      showToast("کد پستی باید 10 رقم باشد", "error");
-      return;
-    }
-
-    // اگر گیرنده خود کاربر است و اسم جدیدی وارد کرده، پروفایل را آپدیت کن
-    if (!notSelfRecipient.value) {
-      const newName = personal.value.full_name.trim();
+    // Sync profile full_name when self-recipient provided or changed it
+    if (!submitted.notSelfRecipient) {
+      const newName = submitted.recipient_name.trim();
       const oldName = authStore.profile?.full_name?.trim() || "";
       const userId = authStore.user?.id;
-
       if (userId && newName && newName !== oldName) {
         const { error: profErr } = await $supabase.from("profiles").update({ full_name: newName }).eq("id", userId);
-
         if (!profErr) {
-          // پروفایل استور را هم تازه کن
+          personalFullName.value = newName;
           await authStore.fetchUser();
-        } else {
-          console.error("Error updating profile full_name", profErr);
         }
       }
     }
 
-    // اگر کاربر هیچ آدرسی ندارد، اولین آدرس را پیش‌فرض می‌کنیم
     const makeDefault = addresses.value.length === 0 && !editingAddressId.value;
-
     const payload = {
-      title: form.value.title.trim(),
-      recipient_name: finalRecipientName,
-      province: form.value.province.trim(),
-      city: form.value.city.trim(),
-      street_address: form.value.street_address.trim(),
-      plaque: form.value.plaque.trim(),
-      unit: form.value.unit?.trim() || null,
-      postal_code: form.value.postal_code.trim(),
-      phone: finalRecipientPhone,
-      email: form.value.email?.trim() || null,
+      title: submitted.title,
+      recipient_name: submitted.recipient_name,
+      province: submitted.province,
+      city: submitted.city,
+      street_address: submitted.street_address,
+      plaque: submitted.plaque,
+      unit: submitted.unit,
+      postal_code: submitted.postal_code,
+      phone: submitted.phone,
+      email: submitted.email,
       ...(makeDefault ? { is_default: true } : {}),
     };
 
-    let saved: Address;
-
     if (editingAddressId.value) {
-      // ویرایش آدرس موجود
       const url = `${$config.public.supabaseUrl}/rest/v1/addresses?id=eq.${editingAddressId.value}`;
       const { data } = await axios.patch(url, payload, {
         headers: {
@@ -300,14 +257,11 @@ const saveAddress = async () => {
           Prefer: "return=representation",
         },
       });
-      saved = data[0];
+      const saved = data[0];
       const idx = addresses.value.findIndex((a) => a.id === editingAddressId.value);
-      if (idx !== -1) {
-        addresses.value[idx] = saved;
-      }
+      if (idx !== -1) addresses.value[idx] = saved;
       showToast("آدرس با موفقیت ویرایش شد.", "success");
     } else {
-      // ایجاد آدرس جدید
       const url = `${$config.public.supabaseUrl}/rest/v1/addresses`;
       const { data } = await axios.post(url, payload, {
         headers: {
@@ -317,31 +271,26 @@ const saveAddress = async () => {
           Prefer: "return=representation",
         },
       });
-      saved = data[0];
-      addresses.value.unshift(saved);
+      addresses.value.unshift(data[0]);
       showToast("آدرس با موفقیت ثبت شد.", "success");
     }
 
-    // ریست حالت فرم
     editingAddressId.value = null;
     mode.value = "list";
-  } catch (e: any) {
-    console.error(e);
+  } catch (e) {
+    console.error("saveAddress error:", e);
     showToast("خطا در ثبت/ویرایش آدرس.", "error");
+  } finally {
+    savingAddress.value = false;
   }
 };
 
-// انتخاب آدرس پیش‌فرض
 const makeDefaultAddress = async (id: number) => {
+  if (settingDefaultId.value !== null) return;
+  settingDefaultId.value = id;
   try {
-    const {
-      data: { session },
-    } = await $supabase.auth.getSession();
-    const token = session?.access_token;
-    if (!token) throw new Error("User not authenticated");
+    const token = await getToken();
 
-    // 1) همه آدرس‌های کاربر را از is_default بردار
-    const urlAll = `${$config.public.supabaseUrl}/rest/v1/addresses?is_default=eq.true`;
     await axios.patch(
       `${$config.public.supabaseUrl}/rest/v1/addresses`,
       { is_default: false },
@@ -351,10 +300,9 @@ const makeDefaultAddress = async (id: number) => {
           Authorization: `Bearer ${token}`,
         },
         params: { user_id: `eq.${authStore.user?.id}`, is_default: "eq.true" },
-      }
+      },
     );
 
-    // 2) آدرس انتخابی را پیش‌فرض کن
     await axios.patch(
       `${$config.public.supabaseUrl}/rest/v1/addresses?id=eq.${id}`,
       { is_default: true },
@@ -363,73 +311,16 @@ const makeDefaultAddress = async (id: number) => {
           apikey: $config.public.supabaseKey,
           Authorization: `Bearer ${token}`,
         },
-      }
+      },
     );
 
-    // به‌روزرسانی محلی
     addresses.value = addresses.value.map((a) => ({ ...a, is_default: a.id === id }));
     showToast("آدرس پیش‌فرض به‌روزرسانی شد.", "success");
   } catch (e) {
-    console.error(e);
+    console.error("makeDefaultAddress error:", e);
     showToast("خطا در به‌روزرسانی آدرس پیش‌فرض.", "error");
-  }
-};
-
-const goAddNew = () => {
-  editingAddressId.value = null;
-  form.value = {
-    title: "",
-    province: "",
-    recipient_name: "",
-    city: "",
-    street_address: "",
-    plaque: "",
-    unit: "",
-    postal_code: "",
-    phone: "",
-    email: "",
-  };
-  notSelfRecipient.value = false;
-  mode.value = "create";
-};
-
-const startEditAddress = (addr: Address) => {
-  mode.value = "create";
-  editingAddressId.value = addr.id;
-
-  // پر کردن فیلدهای اصلی آدرس
-  form.value = {
-    title: addr.title || "",
-    province: addr.province || "",
-    city: addr.city || "",
-    recipient_name: "",
-    street_address: addr.street_address || "",
-    plaque: addr.plaque || "",
-    unit: addr.unit || "",
-    postal_code: addr.postal_code || "",
-    phone: "",
-    email: addr.email || "",
-  };
-
-  // تشخیص اینکه گیرنده خود کاربر است یا نه
-  const selfName = personal.value.full_name?.trim() || "";
-  const selfPhone = personal.value.phone?.trim() || "";
-
-  const addrName = addr.recipient_name?.trim() || "";
-  const addrPhone = addr.phone?.trim() || "";
-
-  const isSelf = selfName && selfPhone && addrName === selfName && addrPhone === selfPhone;
-
-  if (isSelf) {
-    // گیرنده خود کاربر است → toggle خاموش و فیلدهای گیرنده خالی
-    notSelfRecipient.value = false;
-    form.value.recipient_name = "";
-    form.value.phone = "";
-  } else {
-    // گیرنده شخص دیگری است → toggle روشن و فیلدها با همان مقدار آدرس
-    notSelfRecipient.value = true;
-    form.value.recipient_name = addrName;
-    form.value.phone = addrPhone;
+  } finally {
+    settingDefaultId.value = null;
   }
 };
 
@@ -439,17 +330,12 @@ const askDeleteAddress = (id: number) => {
 };
 
 const deleteAddress = async () => {
-  if (!addressIdToDelete.value) return;
+  if (!addressIdToDelete.value || deletingAddress.value) return;
+  deletingAddress.value = true;
   try {
-    const {
-      data: { session },
-    } = await $supabase.auth.getSession();
-    const token = session?.access_token;
-    if (!token) throw new Error("User not authenticated");
-
+    const token = await getToken();
     const id = addressIdToDelete.value;
 
-    // تلاش برای حذف
     await axios.delete(`${$config.public.supabaseUrl}/rest/v1/addresses?id=eq.${id}`, {
       headers: {
         apikey: $config.public.supabaseKey,
@@ -457,32 +343,14 @@ const deleteAddress = async () => {
       },
     });
 
-    // حذف محلی
-    // حذف محلی
     const wasDefault = addresses.value.find((a) => a.id === id)?.is_default;
     addresses.value = addresses.value.filter((a) => a.id !== id);
 
     if (addresses.value.length === 0) {
-      // هیچ آدرسی نمانده → برو روی حالت ساخت آدرس جدید
-      mode.value = "create";
-
-      // ریست کامل فرم و وضعیت گیرنده
-      form.value = {
-        title: "",
-        province: "",
-        city: "",
-        recipient_name: "",
-        street_address: "",
-        plaque: "",
-        unit: "",
-        postal_code: "",
-        phone: "",
-        email: "",
-      };
-      notSelfRecipient.value = false;
       editingAddressId.value = null;
+      formInitialValues.value = emptyFormValues();
+      mode.value = "create";
     } else if (wasDefault) {
-      // اگر آدرس پیش‌فرض حذف شد و هنوز آدرسی داریم، اولی را پیش‌فرض کن
       await axios.patch(
         `${$config.public.supabaseUrl}/rest/v1/addresses?id=eq.${addresses.value[0].id}`,
         { is_default: true },
@@ -491,199 +359,175 @@ const deleteAddress = async () => {
             apikey: $config.public.supabaseKey,
             Authorization: `Bearer ${token}`,
           },
-        }
+        },
       );
-      // به‌روزرسانی محلی
       addresses.value = addresses.value.map((a, i) => ({ ...a, is_default: i === 0 }));
     }
 
     showToast("آدرس حذف شد.", "success");
+    confirmDeleteOpen.value = false;
+    addressIdToDelete.value = null;
   } catch (e: any) {
-    // اگر در سفارشی استفاده شده باشد، FK مانع حذف می‌شود
     const code = e?.response?.data?.code;
     if (code === "23503") {
       showToast("این آدرس در یک سفارش استفاده شده و قابل حذف نیست.", "error");
     } else {
       showToast("حذف آدرس با خطا مواجه شد.", "error");
     }
-    console.error(e);
+    console.error("deleteAddress error:", e);
   } finally {
-    confirmDeleteOpen.value = false;
-    addressIdToDelete.value = null;
+    deletingAddress.value = false;
   }
 };
 </script>
 
 <template>
-  <div v-if="!firstLoadDone" class="w-full h-[90vh] !mt-[-5vh] flex items-center justify-center">
-    <AppLoader />
-  </div>
-
-  <ClientOnly v-else-if="firstLoadDone">
-    <div class="grid relative grid-cols-1 lg:grid-cols-2">
-      <div class="flex flex-col px-4 relative w-full">
-        <div class="absolute top-5 right-5">
-          <router-link
-            to="/"
-            class="cursor-pointer flex items-center justify-center rounded-lg px-4 py-1 gap-2 border-2 hover:!bg-[#6d5842d2] !text-black hover:!text-white transition-all duration-150 border-neutral-400">
-            <v-icon class="">mdi-arrow-right-bold-circle-outline</v-icon>
-            <p>بازگشت</p>
-          </router-link>
-        </div>
-        <!-- نام و شماره موبایل -->
-        <p class="text-lg font-semibold mb-3 !mt-20">اطلاعات فردی</p>
-
-        <div class="grid grid-cols-12 items-center gap-4 mb-3">
-          <v-text-field
-            v-model="personalFullName"
-            rounded="lg"
-            label="نام و نام خانوادگی"
-            variant="outlined"
-            density="compact"
-            class="col-span-5"
-            :error="!!personalNameError"
-            :error-messages="personalNameError" />
-
-          <v-text-field class="col-span-5" v-model="personalPhone" label="شماره موبایل (اختیاری)" type="tel" inputmode="numeric" placeholder="09123456789" :rules="[optionalMobileRule]" validate-on="blur" rounded="lg" variant="outlined" density="compact" />
-          <v-btn color="primary" class="rounded-lg col-span-2 !-mt-6 mybg hov" :disabled="!personalFullName.trim().length" :loading="savingPersonal" @click="savePersonalInfo">
-            ذخیره تغییرات
-          </v-btn>
-        </div>
-
-        <!-- حالت انتخاب آدرس‌های موجود -->
-        <div class="w-full !mt-5" v-if="mode === 'list'">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-semibold">آدرس‌های شما</h2>
-            <v-btn color="primary" class="rounded-lg mybg hov" variant="flat" @click="goAddNew">افزودن آدرس جدید</v-btn>
-          </div>
-
-          <div class="max-h-[70vh] overflow-y-auto">
-            <div v-for="addr in addresses" :key="addr.id" class="grid grid-cols-12 items-center px-3 py-3 mt-3 border rounded-lg">
-              <div class="grid grid-cols-12 gap-3 col-span-11">
-                <div class="col-span-full flex items-center gap-3 font-semibold truncate">
-                  {{ addr.title }}
-                  <p v-if="addr.is_default" class="text-xs text-primary">(پیش‌فرض)</p>
-                  <div v-if="!addr.is_default" class="mybg text-xs hov py-1 cursor-pointer !px-2 rounded-lg text-white" @click="makeDefaultAddress(addr.id)">انتخاب به عنوان پیش‌فرض</div>
-                </div>
-                <p class="text-sm text-gray-600 mt-1 col-span-12">
-                  {{ addr.province }}، {{ addr.city }}، {{ addr.street_address }}، پلاک {{ addr.plaque }} 
-                  <template v-if="addr.unit">، واحد {{ addr.unit }}</template>
-                </p>
-                <p class="text-xs text-gray-600 mt-1 col-span-12">
-                  گیرنده:
-                  {{ addr.recipient_name || authStore.profile?.full_name || "—" }}
-                  | موبایل: {{ addr.phone }}
-                </p>
-              </div>
-              <div class="col-span-1 gap-2 flex justify-end items-center text-xs">
-                <!-- <v-btn size="small" variant="text" class="!text-blue-600" @click="startEditAddress(addr)">ویرایش</v-btn> -->
-                <div @click="startEditAddress(addr)" class="cursor-pointer text-blue-600">
-                  <v-icon>mdi-pencil</v-icon>
-                  <v-tooltip activator="parent" location="bottom"> ویرایش آدرس</v-tooltip>
-                </div>
-                <div class="cursor-pointer text-red-600" @click="askDeleteAddress(addr.id)">
-                  <v-icon>mdi-delete</v-icon>
-                  <v-tooltip activator="parent" location="bottom"> حذف آدرس</v-tooltip>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- حالت ساخت آدرس جدید -->
-        <div class="w-full !mt-5" v-else>
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-semibold">افزودن آدرس جدید</h2>
-            <v-btn v-if="addresses.length !== 0" variant="text" class="rounded-lg mybg hov" @click="mode = addresses.length ? 'list' : 'create'">آدرس‌های موجود</v-btn>
-          </div>
-
-          <p v-if="addresses.length === 0" class="text-sm text-gray-500 mb-4">شما هنوز هیچ آدرسی ثبت نکرده‌اید. لطفاً فرم زیر را برای ثبت اولین آدرس خود تکمیل کنید.</p>
-
-          <div class="grid grid-cols-12 gap-4">
-            <div class="col-span-12 md:col-span-6">
-              <v-text-field rounded="lg" v-model="form.province" label="استان *" variant="outlined" density="compact" hide-details required />
-            </div>
-            <div class="col-span-12 md:col-span-6">
-              <v-text-field rounded="lg" v-model="form.city" label="شهر / شهرستان *" variant="outlined" density="compact" hide-details required />
-            </div>
-            <div class="col-span-12">
-              <v-text-field rounded="lg" v-model="form.street_address" label="آدرس *" variant="outlined" density="compact" hide-details required />
-            </div>
-            <div class="col-span-6 md:col-span-6">
-              <v-text-field rounded="lg" v-model="form.plaque" label="پلاک *" variant="outlined" density="compact" hide-details required />
-            </div>
-            <div class="col-span-6 md:col-span-6">
-              <v-text-field rounded="lg" v-model="form.unit" label="واحد (اختیاری)" variant="outlined" density="compact" hide-details />
-            </div>
-            <div class="col-span-12 md:col-span-6">
-              <v-text-field
-                rounded="lg"
-                v-model="form.postal_code"
-                label="کد پستی *"
-                type="number"
-                variant="outlined"
-                density="compact"
-                :rules="postalCodeRules"
-                hide-details
-                hide-spin-buttons
-                :maxlength="10"
-                required />
-            </div>
-            <div class="col-span-12 md:col-span-6">
-              <v-text-field rounded="lg" v-model="form.title" label="عنوان آدرس (منزل، محل کار و...)*" variant="outlined" density="compact" hide-details required />
-            </div>
-
-            <!-- Toggle گیرنده -->
-            <div class="col-span-12 flex items-center gap-2">
-              <v-switch v-model="notSelfRecipient" density="compact" color="primary" hide-details :label="'گیرنده خودم نیستم'" />
-            </div>
-
-            <!-- فیلدهای گیرنده فقط وقتی گیرنده خود کاربر نیست -->
-            <div v-if="notSelfRecipient" class="col-span-12 md:col-span-6">
-              <v-text-field rounded="lg" v-model="form.recipient_name" label="نام و نام خانوادگی گیرنده *" variant="outlined" density="compact" hide-details required />
-            </div>
-            <div v-if="needsContactPhone" class="col-span-12 md:col-span-6">
-              <v-text-field
-                rounded="lg"
-                v-model="form.phone"
-                :label="notSelfRecipient ? 'شماره موبایل گیرنده *' : 'شماره موبایل برای تماس *'"
-                type="tel"
-                inputmode="numeric"
-                variant="outlined"
-                density="compact"
-                :rules="phoneRules"
-                validate-on="blur"
-                placeholder="09123456789"
-                required />
-            </div>
-
-            <div class="col-span-12">
-              <v-text-field rounded="lg" v-model="form.email" label="ایمیل (اختیاری)" type="email" variant="outlined" density="compact" hide-details />
-            </div>
-          </div>
-
-          <div class="mt-4 pb-3">
-            <v-btn color="primarymain" rounded="lg" :disabled="!canSubmit" @click="saveAddress">ثبت آدرس</v-btn>
-          </div>
-        </div>
-      </div>
-      <div class="hidden sticky left-0 top-0 lg:block h-screen">
-        <img src="/public/images/login2.png" class="h-full w-full" alt="" />
-      </div>
+  <div class="min-h-[100dvh] bg-brand-50/40">
+    <div v-if="!firstLoadDone || loadingAddresses" class="flex min-h-[100dvh] items-center justify-center" aria-busy="true" aria-label="در حال بارگذاری حساب کاربری">
+      <AppLoader />
     </div>
-  </ClientOnly>
-  <!-- Confirm Delete Address -->
-  <v-dialog v-model="confirmDeleteOpen" max-width="420">
-    <v-card class="!rounded-xl">
-      <v-card-title>حذف آدرس</v-card-title>
-      <v-card-text>
-        آیا از حذف این آدرس مطمئن هستید؟
-        <div class="text-sm text-gray-500 mt-2">توجه: اگر این آدرس در سفارشی استفاده شده باشد، امکان حذف آن وجود ندارد.</div>
-      </v-card-text>
-      <v-card-actions class="justify-end gap-2">
-        <v-btn variant="text" @click="confirmDeleteOpen = false">انصراف</v-btn>
-        <v-btn color="red" @click="deleteAddress">حذف</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+
+    <ClientOnly v-else>
+      <div class="grid min-h-[100dvh] grid-cols-1 lg:grid-cols-12">
+        <!-- Main Content -->
+        <div class="flex min-w-0 flex-col px-4 py-5 sm:px-6 lg:col-span-7 lg:px-10 lg:py-8">
+          <!-- In-flow Top Bar -->
+          <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <h1 class="page-title font-black text-stone-900">اطلاعات حساب کاربری</h1>
+            <NuxtLink
+              to="/"
+              class="inline-flex min-h-11 items-center gap-2 rounded-control border-[1px] border-brand-200 bg-[#fff] px-4 text-xs font-bold text-stone-700 shadow-resting transition-colors hover:border-primary hover:bg-brand-50 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary sm:text-sm motion-reduce:transition-none">
+              <v-icon icon="mdi-arrow-right" size="18" aria-hidden="true" />
+              بازگشت به خانه
+            </NuxtLink>
+          </div>
+
+          <!-- Personal Info Card -->
+          <section class="mb-6 rounded-panel border-[1px] border-brand-200 bg-[#fff] p-5 shadow-resting sm:p-6" aria-labelledby="personal-info-heading">
+            <h2 id="personal-info-heading" class="section-title mb-4 text-stone-900">اطلاعات فردی</h2>
+
+            <form class="flex flex-col gap-4" novalidate @submit.prevent="savePersonalInfo">
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <v-text-field
+                  v-model="personalFullName"
+                  label="نام و نام خانوادگی *"
+                  variant="outlined"
+                  density="comfortable"
+                  :error="Boolean(personalNameError)"
+                  :error-messages="personalNameError"
+                  hide-details="auto"
+                  required />
+
+                <v-text-field
+                  v-model="personalPhone"
+                  label="شماره موبایل (اختیاری)"
+                  type="tel"
+                  inputmode="numeric"
+                  dir="ltr"
+                  placeholder="09123456789"
+                  :rules="[optionalMobileRule]"
+                  validate-on="blur"
+                  variant="outlined"
+                  density="comfortable"
+                  hide-details="auto" />
+              </div>
+
+              <div>
+                <v-btn
+                  type="submit"
+                  color="primary"
+                  variant="flat"
+                  height="48"
+                  class="px-6 font-bold"
+                  :disabled="!personalFullName.trim().length || savingPersonal"
+                  :loading="savingPersonal">
+                  ذخیره تغییرات
+                </v-btn>
+              </div>
+            </form>
+          </section>
+
+          <!-- Addresses Section -->
+          <section aria-label="آدرس‌های ذخیره‌شده">
+            <!-- Fetch Error State -->
+            <div v-if="addressLoadError" role="alert" class="rounded-panel border-[1px] border-error/25 bg-[#fff] p-6">
+              <UiEmptyState
+                icon="mdi-map-marker-alert-outline"
+                title="خطا در دریافت آدرس‌ها"
+                :description="addressLoadError"
+                action-label="تلاش مجدد"
+                @action="loadAddresses" />
+            </div>
+
+            <!-- List Mode -->
+            <div v-else-if="mode === 'list'" class="flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="section-title text-stone-900">آدرس‌های شما</h2>
+                <v-btn color="primary" variant="flat" height="44" @click="goAddNew">
+                  <v-icon start size="18" aria-hidden="true">mdi-plus</v-icon>
+                  افزودن آدرس جدید
+                </v-btn>
+              </div>
+
+              <div class="flex flex-col gap-3">
+                <AddressCard
+                  v-for="addr in addresses"
+                  :key="addr.id"
+                  :address="addr"
+                  :busy="isBusy"
+                  @edit="startEditAddress"
+                  @delete="askDeleteAddress"
+                  @set-default="makeDefaultAddress" />
+              </div>
+            </div>
+
+            <!-- Create / Edit Mode -->
+            <div v-else class="rounded-panel border-[1px] border-brand-200 bg-[#fff] p-5 shadow-resting sm:p-6">
+              <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 class="section-title text-stone-900">
+                  {{ editingAddressId ? "ویرایش آدرس" : "افزودن آدرس جدید" }}
+                </h2>
+                <v-btn v-if="addresses.length > 0" variant="text" height="44" @click="cancelForm">
+                  آدرس‌های موجود
+                </v-btn>
+              </div>
+
+              <p v-if="addresses.length === 0" class="mb-4 text-xs leading-body text-stone-600 sm:text-sm">
+                شما هنوز آدرسی ثبت نکرده‌اید. برای تکمیل اطلاعات حساب، اولین آدرس خود را وارد کنید.
+              </p>
+
+              <AddressForm
+                :initial-values="formInitialValues"
+                :editing="Boolean(editingAddressId)"
+                :profile-name="personalFullName"
+                :profile-phone="personalPhone"
+                :saving="savingAddress"
+                :can-cancel="addresses.length > 0"
+                @submit="handleSaveAddress"
+                @cancel="cancelForm" />
+            </div>
+          </section>
+        </div>
+
+        <!-- Decorative Side Panel -->
+        <div class="relative hidden lg:col-span-5 lg:block">
+          <div class="sticky top-0 h-[100dvh] w-full overflow-hidden bg-brand-900">
+            <img src="/images/login2.png" alt="" aria-hidden="true" class="h-full w-full object-cover object-center" />
+            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/35 to-transparent"></div>
+          </div>
+        </div>
+      </div>
+    </ClientOnly>
+
+    <!-- Confirm Delete Address -->
+    <UiConfirmDialog
+      v-model="confirmDeleteOpen"
+      title="حذف آدرس"
+      message="آیا از حذف این آدرس مطمئن هستید؟ اگر این آدرس در سفارشی استفاده شده باشد، امکان حذف آن وجود ندارد."
+      confirm-label="حذف آدرس"
+      cancel-label="انصراف"
+      tone="danger"
+      :loading="deletingAddress"
+      @confirm="deleteAddress" />
+  </div>
 </template>
