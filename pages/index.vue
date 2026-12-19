@@ -1,21 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
-
 import { useTypesStore } from "~/stores/types";
 import { useProductStore } from "~/stores/products";
+import { formatNumber } from "~/utils/format";
+import { HERO_DEFAULT_IMAGE, resolveHeroSlides } from "~/utils/homePage";
 
-const HERO_DEFAULT_IMAGE = "/images/hero-default.jpg";
-const TYPE_DEFAULT_IMAGE = "/images/type-default.jpg";
+useHead({
+  title: "مزین شاپ | لوازم و متریال دکوراسیون خانه",
+});
 
-const formatFaNumber = (n: number) => {
-  try {
-    return new Intl.NumberFormat("fa-IR").format(n);
-  } catch {
-    return String(n);
-  }
-};
-
-// only statements we can stand behind; each links to the page that explains it
+// Only truthful statements backed by existing pages
 const features = [
   { to: "/returns", icon: "mdi-history", title: "۷ روز کاری مهلت انصراف", text: "شرایط بازگشت کالا را بخوانید" },
   { to: "/shipping", icon: "mdi-truck-outline", title: "شیوه ارسال", text: "هزینه و زمان ارسال پیش از خرید اعلام می‌شود" },
@@ -25,82 +19,30 @@ const features = [
 const typesStore = useTypesStore();
 const productStore = useProductStore();
 
-const totalProductsCount = computed(() => productStore.products?.length || 0);
-const totalProducts = computed(() => formatFaNumber(totalProductsCount.value));
-
-const typesWithProducts = computed(() => {
-  if (!typesStore.types?.length || !productStore.products?.length) return [];
-  return typesStore.types.filter((t) => productStore.products.some((p) => p.type_id === t.id));
-});
-
-type CategoryCard = {
-  id: number;
-  name: string;
-  image: string;
-};
-
-const categoriesForHome = computed<CategoryCard[]>(() => {
-  return typesWithProducts.value.map((t: any) => ({
-    id: t.id,
-    name: t.typename,
-    image: t.image_url || TYPE_DEFAULT_IMAGE,
-  }));
-});
-
-type HeroSlide = {
-  id: number | null; // اگر اسلاید پیش‌فرض بود null
-  image: string;
-  title: string;
-  subtitle: string;
-  ctaTo: string; // لینک دکمه خرید
-};
-
-const heroSlides = computed<HeroSlide[]>(() => {
-  const allTypes = typesStore.types || [];
-  const hasProducts = (typeId: number) => productStore.products.some((p) => p.type_id === typeId);
-
-  const picked = allTypes
-    .filter((t: any) => !!t.show_on_home)
-    .filter((t) => hasProducts(t.id))
-    .map((t: any) => ({
-      id: t.id,
-      image: t.hero_image_url || HERO_DEFAULT_IMAGE,
-      title: (t.hero_title || "").trim() || t.typename || "دسته‌بندی منتخب",
-      subtitle: (t.hero_subtitle || "").trim() || "تجربه‌ای مدرن با محصولاتی که برای سلیقه خاص شما انتخاب شده‌اند.",
-      ctaTo: `/products?type=${t.id}`,
-    }));
-
-  if (picked.length > 0) return picked;
-
-  const firstType = allTypes.find((t) => hasProducts(t.id));
-  if (firstType) {
-    const ft: any = firstType;
-    return [
-      {
-        id: ft.id,
-        image: ft.hero_image_url || HERO_DEFAULT_IMAGE,
-        title: (ft.hero_title || "").trim() || ft.typename || "دسته‌بندی منتخب",
-        subtitle: (ft.hero_subtitle || "").trim() || "تجربه‌ای مدرن با محصولاتی که برای سلیقه خاص شما انتخاب شده‌اند.",
-        ctaTo: `/products?type=${ft.id}`,
-      },
-    ];
-  }
-
-  return [
-    {
-      id: null,
-      image: HERO_DEFAULT_IMAGE,
-      title: "گلچینی از بهترین اکسسوری و مبلمان",
-      subtitle: "ما در مزین شاپ، زیبایی را به خانه شما می‌آوریم. تجربه‌ای مدرن با محصولاتی خاص و منتخب.",
-      ctaTo: "/products",
-    },
-  ];
-});
-
+const failedHeroImages = ref<Set<string>>(new Set());
 const currentImageIndex = ref(0);
-let autoPlayInterval: ReturnType<typeof setInterval> | null = null;
+const isPaused = ref(false);
+const prefersReducedMotion = ref(false);
 
+let autoPlayInterval: ReturnType<typeof setInterval> | null = null;
+let reducedMotionQuery: MediaQueryList | null = null;
+let touchStartX: number | null = null;
+let touchStartY: number | null = null;
+
+const totalProductsCount = computed(() => productStore.products?.length || 0);
+const formattedProductCount = computed(() => formatNumber(totalProductsCount.value));
+
+const heroSlides = computed(() => resolveHeroSlides(typesStore.types, productStore.products, failedHeroImages.value));
+const activeSlide = computed(() => heroSlides.value[currentImageIndex.value] ?? heroSlides.value[0]);
 const hasMultipleHeroSlides = computed(() => heroSlides.value.length > 1);
+
+const markHeroImageFailed = (url: string | null | undefined) => {
+  const trimmed = typeof url === "string" ? url.trim() : "";
+  if (!trimmed || trimmed === HERO_DEFAULT_IMAGE || failedHeroImages.value.has(trimmed)) return;
+  const next = new Set(failedHeroImages.value);
+  next.add(trimmed);
+  failedHeroImages.value = next;
+};
 
 const nextImage = () => {
   if (!heroSlides.value.length) return;
@@ -119,11 +61,9 @@ const stopAutoPlay = () => {
 
 const startAutoPlay = () => {
   stopAutoPlay();
-  if (!hasMultipleHeroSlides.value) return;
-
-  autoPlayInterval = setInterval(() => {
-    nextImage();
-  }, 6000);
+  if (!import.meta.client) return;
+  if (!hasMultipleHeroSlides.value || isPaused.value || prefersReducedMotion.value) return;
+  autoPlayInterval = setInterval(nextImage, 6000);
 };
 
 const setImage = (index: number) => {
@@ -132,15 +72,59 @@ const setImage = (index: number) => {
   startAutoPlay();
 };
 
+const handlePause = () => {
+  isPaused.value = true;
+  stopAutoPlay();
+};
+
+const handleResume = () => {
+  isPaused.value = false;
+  startAutoPlay();
+};
+
+const onHeroTouchStart = (e: TouchEvent) => {
+  const t = e.touches[0];
+  if (!t) return;
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+};
+
+const onHeroTouchEnd = (e: TouchEvent) => {
+  if (touchStartX === null || touchStartY === null || !hasMultipleHeroSlides.value) return;
+  const t = e.changedTouches[0];
+  if (!t) return;
+  const dx = t.clientX - touchStartX;
+  const dy = t.clientY - touchStartY;
+  touchStartX = null;
+  touchStartY = null;
+  if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return;
+  // RTL-aware swipe
+  if (dx > 0) nextImage();
+  else prevImage();
+  startAutoPlay();
+};
+
+const onReducedMotionChange = (e: MediaQueryListEvent) => {
+  prefersReducedMotion.value = e.matches;
+  if (e.matches) stopAutoPlay();
+  else startAutoPlay();
+};
+
 watch(
   () => heroSlides.value.length,
   () => {
     currentImageIndex.value = 0;
-    if (import.meta.client) startAutoPlay();
-  }
+    startAutoPlay();
+  },
 );
 
 onMounted(async () => {
+  if (import.meta.client && window.matchMedia) {
+    reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    prefersReducedMotion.value = reducedMotionQuery.matches;
+    reducedMotionQuery.addEventListener("change", onReducedMotionChange);
+  }
+
   if (!typesStore.types.length) await typesStore.fetchTypes();
   if (!productStore.products.length) await productStore.fetchProducts();
 
@@ -149,236 +133,220 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopAutoPlay();
+  reducedMotionQuery?.removeEventListener("change", onReducedMotionChange);
 });
 </script>
 
 <template>
-  <div class="w-full overflow-x-hidden" dir="rtl">
+  <div class="w-full" dir="rtl">
     <!-- Hero Section -->
-    <section class="relative w-full h-[650px] overflow-hidden">
-      <div v-for="(slide, index) in heroSlides" :key="slide.id">
-        <transition name="fade-hero">
-          <div v-if="currentImageIndex === index" class="absolute inset-0 bg-cover bg-center bg-no-repeat" :style="{ backgroundImage: `url(${slide.image})` }">
-            <div class="absolute inset-0 bg-gradient-to-l from-black/90 via-black/40 to-transparent"></div>
-          </div>
-        </transition>
-      </div>
+    <section
+      aria-label="معرفی فروشگاه مزین شاپ"
+      class="relative flex min-h-[400px] w-full items-center overflow-hidden bg-brand-900 sm:min-h-[440px] lg:min-h-[520px] xl:min-h-[560px]"
+      @mouseenter="handlePause"
+      @mouseleave="handleResume"
+      @focusin="handlePause"
+      @focusout="handleResume"
+      @touchstart.passive="onHeroTouchStart"
+      @touchend.passive="onHeroTouchEnd">
+      <!-- Real background <img> so broken URLs cleanly fall back -->
+      <img
+        :key="activeSlide?.id ?? 'default'"
+        :src="activeSlide?.image || HERO_DEFAULT_IMAGE"
+        :alt="activeSlide?.title || 'مزین شاپ'"
+        class="hero-bg-img absolute inset-0 h-full w-full object-cover"
+        @error="markHeroImageFailed(activeSlide?.image)" />
 
-      <div class="relative h-full container mx-auto px-6 flex !pt-20">
-        <div class="grid grid-cols-12 w-full">
-          <div class="col-span-12 lg:col-span-7 text-white">
-            <!-- Container for Title and Subtitle to prevent layout shift -->
-            <div class="relative min-h-[220px] sm:min-h-[200px] lg:min-h-[260px]">
-              <Transition name="fade-hero-text">
-                <div :key="currentImageIndex" class="absolute inset-0">
-                  <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.3] mb-5">
-                    {{ heroSlides[currentImageIndex]?.title }}
-                  </h1>
-                  <p class="text-white/70 text-sm sm:text-base max-w-lg leading-loose mb-8 font-medium">
-                    {{ heroSlides[currentImageIndex]?.subtitle }}
-                  </p>
-                </div>
-              </Transition>
-            </div>
+      <!-- Warm dark scrim for strong text contrast -->
+      <div
+        aria-hidden="true"
+        class="absolute inset-0 bg-gradient-to-l from-brand-900/90 via-brand-900/65 to-brand-900/30"></div>
 
-            <div class="flex flex-wrap items-center gap-3">
+      <!-- Content -->
+      <div class="page-container relative z-10 w-full py-12 sm:py-16 lg:py-20">
+        <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+          <div class="min-w-0 text-[#fff] lg:col-span-8">
+            <h1 class="text-2xl font-black leading-heading sm:text-4xl lg:text-5xl">
+              {{ activeSlide?.title }}
+            </h1>
+            <p class="mt-4 max-w-xl text-sm leading-body text-brand-50/90 sm:text-base">
+              {{ activeSlide?.subtitle }}
+            </p>
+
+            <div class="mt-6 flex flex-wrap items-center gap-3">
               <NuxtLink
-                :to="heroSlides[currentImageIndex]?.ctaTo || '/products'"
-                class="holographic-button px-6 py-3 rounded-full bg-white text-neutral-900 text-sm font-bold shadow-lg flex items-center gap-2 relative overflow-hidden">
-                <span class="relative z-10">همین حالا خرید کنید</span>
-                <v-icon size="20" class="relative z-10">mdi-cart-outline</v-icon>
+                :to="activeSlide?.ctaTo || '/products'"
+                class="inline-flex h-12 items-center gap-2 rounded-full bg-[#fff] px-6 text-sm font-bold text-brand-900 shadow-overlay transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
+                <span>همین حالا خرید کنید</span>
+                <v-icon icon="mdi-arrow-left" size="20" aria-hidden="true" />
               </NuxtLink>
             </div>
 
-            <div class="mt-12 flex items-center gap-10 border-r border-[#b69a78]/50 pr-5">
+            <div v-if="totalProductsCount > 0" class="mt-8 flex items-center gap-4 border-s-2 border-brand-400 ps-4">
               <div>
-                <div class="text-2xl font-black text-white">{{ totalProducts }}</div>
-                <div class="text-[10px] text-white/50 font-bold uppercase mt-1">تنوع کالا</div>
+                <div class="text-2xl font-black text-[#fff]">{{ formattedProductCount }}</div>
+                <div class="text-xs font-bold text-brand-100/90">تنوع کالا</div>
               </div>
             </div>
           </div>
 
-          <!-- Vertical Swiper Controls -->
-          <div v-if="hasMultipleHeroSlides" class="hidden lg:flex col-span-5 flex-col justify-center items-end pl-12 relative z-20">
-            <div class="flex flex-col items-center gap-6 bg-black/50 backdrop-blur-xl py-6 px-3 rounded-full border border-white/50">
-              <!-- Up Arrow -->
+          <!-- Accessible desktop slide controls -->
+          <div v-if="hasMultipleHeroSlides" class="hidden justify-end lg:col-span-4 lg:flex">
+            <div class="flex flex-col items-center gap-1 rounded-full border border-[#fff]/25 bg-brand-900/70 p-2 backdrop-blur-md">
               <button
+                type="button"
+                aria-label="اسلاید قبلی"
+                class="flex h-11 w-11 items-center justify-center rounded-full text-[#fff] cursor-pointer transition-colors hover:bg-[#fff]/15 focus-visible:outline-2 focus-visible:outline-[#fff] motion-reduce:transition-none"
                 @click="
                   prevImage();
                   startAutoPlay();
-                "
-                class="text-white transition-all hover:-translate-y-1 active:scale-90">
-                <v-icon size="28">mdi-chevron-up</v-icon>
+                ">
+                <v-icon icon="mdi-chevron-up" size="24" aria-hidden="true" />
               </button>
 
-              <!-- Indicators -->
-              <div class="flex flex-col gap-3 items-center">
-                <div
-                  v-for="(img, index) in heroSlides"
-                  :key="index"
-                  @click="setImage(index)"
-                  class="cursor-pointer transition-all duration-500 rounded-full"
-                  :class="currentImageIndex === index ? 'w-1.5 h-8 bg-[#b69a78] shadow-[0_0_10px_rgba(182,154,120,0.8)]' : 'w-1.5 h-1.5 bg-white/40 hover:bg-white/80'"></div>
-              </div>
-
-              <!-- Down Arrow -->
               <button
+                v-for="(slide, index) in heroSlides"
+                :key="slide.id ?? `default-${index}`"
+                type="button"
+                :aria-label="`نمایش اسلاید ${formatNumber(index + 1)} از ${formatNumber(heroSlides.length)}`"
+                :aria-current="currentImageIndex === index ? 'true' : undefined"
+                class="flex h-11 w-11 items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-[#fff]"
+                @click="setImage(index)">
+                <span
+                  aria-hidden="true"
+                  class="block rounded-full transition-all motion-reduce:transition-none"
+                  :class="currentImageIndex === index ? 'h-6 w-2 bg-brand-300' : 'h-2 w-2 bg-[#fff]/55 hover:bg-[#fff]/85'"></span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="اسلاید بعدی"
+                class="flex h-11 w-11 items-center justify-center rounded-full text-[#fff] cursor-pointer transition-colors hover:bg-[#fff]/15 focus-visible:outline-2 focus-visible:outline-[#fff] motion-reduce:transition-none"
                 @click="
                   nextImage();
                   startAutoPlay();
-                "
-                class="text-white transition-all hover:translate-y-1 active:scale-90">
-                <v-icon size="28">mdi-chevron-down</v-icon>
+                ">
+                <v-icon icon="mdi-chevron-down" size="24" aria-hidden="true" />
               </button>
             </div>
           </div>
         </div>
+
+        <!-- Accessible mobile/tablet slide controls -->
+        <div v-if="hasMultipleHeroSlides" class="mt-6 flex items-center justify-center gap-1 lg:hidden">
+          <button
+            type="button"
+            aria-label="اسلاید قبلی"
+            class="flex h-11 w-11 items-center justify-center rounded-full bg-brand-900/60 text-[#fff] cursor-pointer hover:bg-brand-900/80 focus-visible:outline-2 focus-visible:outline-[#fff]"
+            @click="
+              prevImage();
+              startAutoPlay();
+            ">
+            <v-icon icon="mdi-chevron-right" size="22" aria-hidden="true" />
+          </button>
+
+          <button
+            v-for="(slide, index) in heroSlides"
+            :key="`m-${slide.id ?? index}`"
+            type="button"
+            :aria-label="`نمایش اسلاید ${formatNumber(index + 1)} از ${formatNumber(heroSlides.length)}`"
+            :aria-current="currentImageIndex === index ? 'true' : undefined"
+            class="flex h-11 w-11 items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-[#fff]"
+            @click="setImage(index)">
+            <span
+              aria-hidden="true"
+              class="block rounded-full transition-all motion-reduce:transition-none"
+              :class="currentImageIndex === index ? 'h-2 w-6 bg-brand-300' : 'h-2 w-2 bg-[#fff]/55'"></span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="اسلاید بعدی"
+            class="flex h-11 w-11 items-center justify-center rounded-full bg-brand-900/60 text-[#fff] cursor-pointer hover:bg-brand-900/80 focus-visible:outline-2 focus-visible:outline-[#fff]"
+            @click="
+              nextImage();
+              startAutoPlay();
+            ">
+            <v-icon icon="mdi-chevron-left" size="22" aria-hidden="true" />
+          </button>
+        </div>
       </div>
-
-      <div class="absolute bottom-0 left-0 right-0 h-12 bg-white rounded-t-[40px] z-10"></div>
     </section>
+
     <!-- Product Categories Section -->
-    <section class="bg-white py-6 px-6 overflow-hidden">
-      <HomePageCategories linkBase="/products" queryKey="type" />
-    </section>
+    <HomePageCategories />
 
-    <!-- Discounted products Section -->
+    <!-- Discounted Products Section -->
     <HomePageDiscounted />
 
     <!-- Promotional Cards Section -->
-    <section class="bg-white px-6 py-12">
-      <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div class="group relative rounded-[40px] overflow-hidden h-[400px] shadow-lg">
-          <img src="/images/promo-workspace.jpg" alt="گلدان‌های رومیزی روی قفسه‌ی دفتر کار" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
-          <div class="absolute bottom-10 right-10 left-10">
-            <span class="text-[#b69a78] font-bold text-sm">#فضای_کاری</span>
-            <h2 class="text-white text-3xl font-black mt-2 leading-tight">دفتر کار خود را<br />حرفه‌ای و خاص چیدمان کنید</h2>
+    <section class="page-container py-6 sm:py-10" aria-label="پیشنهادهای چیدمان">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="group relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-panel shadow-resting sm:min-h-[300px] lg:min-h-[340px]">
+          <img
+            src="/images/promo-workspace.jpg"
+            alt="گلدان‌های رومیزی روی قفسه‌ی دفتر کار"
+            loading="lazy"
+            class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/45 to-transparent"></div>
+          <div class="relative z-10 p-6 sm:p-8">
+            <span class="text-xs font-bold text-brand-300 sm:text-sm">#فضای_کاری</span>
+            <h2 class="mt-2 text-2xl font-black leading-heading text-[#fff] sm:text-3xl">
+              دفتر کار خود را<br />حرفه‌ای و خاص چیدمان کنید
+            </h2>
             <NuxtLink
               to="/products"
-              class="inline-flex items-center gap-2 mt-6 px-6 py-3 bg-white text-neutral-900 rounded-full font-bold hover:text-white transition-all">
+              class="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#fff] px-5 text-sm font-bold text-brand-900 shadow-resting transition-colors hover:bg-brand-600 hover:text-[#fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
               مشاهده محصولات
-              <v-icon size="18">mdi-arrow-left</v-icon>
+              <v-icon icon="mdi-arrow-left" size="18" aria-hidden="true" />
             </NuxtLink>
           </div>
         </div>
 
-        <div class="group relative rounded-[40px] overflow-hidden h-[400px] shadow-lg">
-          <img src="/images/promo-home.jpg" alt="قفسه‌ی چوبی با گلدان و وسایل تزیینی در خانه" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
-          <div class="absolute bottom-10 right-10 left-10">
-            <span class="text-[#b69a78] font-bold text-sm">#دکوراسیون_منزل</span>
-            <h2 class="text-white text-3xl font-black mt-2 leading-tight">روح زندگی در<br />جزئیات طراحی داخلی خانه</h2>
+        <div class="group relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-panel shadow-resting sm:min-h-[300px] lg:min-h-[340px]">
+          <img
+            src="/images/promo-home.jpg"
+            alt="قفسه‌ی چوبی با گلدان و وسایل تزیینی در خانه"
+            loading="lazy"
+            class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/45 to-transparent"></div>
+          <div class="relative z-10 p-6 sm:p-8">
+            <span class="text-xs font-bold text-brand-300 sm:text-sm">#دکوراسیون_منزل</span>
+            <h2 class="mt-2 text-2xl font-black leading-heading text-[#fff] sm:text-3xl">
+              روح زندگی در<br />جزئیات طراحی داخلی خانه
+            </h2>
             <NuxtLink
               to="/products"
-              class="inline-flex items-center gap-2 mt-6 px-6 py-3 bg-white text-neutral-900 rounded-full font-bold hover:text-white transition-all">
+              class="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#fff] px-5 text-sm font-bold text-brand-900 shadow-resting transition-colors hover:bg-brand-600 hover:text-[#fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
               مشاهده محصولات
-              <v-icon size="18">mdi-arrow-left</v-icon>
+              <v-icon icon="mdi-arrow-left" size="18" aria-hidden="true" />
             </NuxtLink>
           </div>
         </div>
       </div>
     </section>
-    <!-- Best-selling products Section -->
-    <section class="bg-white px-6 py-6">
-      <HomePageBestselling />
-    </section>
 
-    <!-- Features Section-->
-    <section class="bg-white px-6 py-12 relative z-20">
-      <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+    <!-- Most-Viewed Products Section -->
+    <HomePageBestselling />
+
+    <!-- Truthful Features Strip -->
+    <section class="page-container py-6 pb-10 sm:py-10 sm:pb-12" aria-label="اطلاعات خرید از مزین شاپ">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
         <NuxtLink
           v-for="feature in features"
           :key="feature.to"
           :to="feature.to"
-          class="rounded-[32px] !p-4 bg-[#f9f9f9] border border-neutral-100 flex items-center gap-5 group hover:bg-white hover:shadow-2xl transition-all duration-500">
-          <div class="w-14 h-14 shrink-0 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:bg-[#b69a78]">
-            <v-icon size="28" :icon="feature.icon" />
+          class="group flex min-h-11 items-center gap-4 rounded-card border-[1px] border-brand-200 bg-brand-50 p-4 shadow-resting transition-shadow duration-300 hover:bg-[#fff] hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
+          <div
+            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-input bg-[#fff] text-brand-600 shadow-resting transition-colors group-hover:bg-brand-600 group-hover:text-[#fff] motion-reduce:transition-none">
+            <v-icon size="24" :icon="feature.icon" aria-hidden="true" />
           </div>
-          <div>
-            <h3 class="font-black text-lg text-neutral-900">{{ feature.title }}</h3>
-            <p class="text-sm text-neutral-500 mt-1 font-medium">{{ feature.text }}</p>
+          <div class="min-w-0">
+            <h3 class="text-sm font-bold text-stone-900 sm:text-base">{{ feature.title }}</h3>
+            <p class="mt-0.5 text-xs leading-5 text-stone-600 sm:text-sm">{{ feature.text }}</p>
           </div>
         </NuxtLink>
       </div>
     </section>
   </div>
 </template>
-
-<style scoped>
-@keyframes bounce-slow {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-15px);
-  }
-}
-.animate-bounce-slow {
-  animation: bounce-slow 6s infinite ease-in-out;
-}
-
-.fade-hero-enter-active,
-.fade-hero-leave-active {
-  transition: opacity 1.5s ease-in-out;
-}
-
-.fade-hero-enter-from,
-.fade-hero-leave-to {
-  opacity: 0;
-}
-
-.fade-hero-text-enter-active,
-.fade-hero-text-leave-active {
-  transition: opacity 1.5s ease-in-out !important;
-  position: absolute;
-}
-
-.fade-hero-text-enter-from,
-.fade-hero-text-leave-to {
-  opacity: 0;
-}
-
-/* انیمیشن شناور صندلی */
-@keyframes bounce-slow {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-12px);
-  }
-}
-.animate-bounce-slow {
-  animation: bounce-slow 6s infinite ease-in-out;
-}
-
-.holographic-button {
-  transition: all 0.5s ease;
-}
-
-.holographic-button::before {
-  content: "";
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(0deg, transparent, transparent 30%, rgba(182, 154, 120, 0.3));
-  transform: rotate(-45deg);
-  transition: all 0.6s ease;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.holographic-button:hover {
-  transform: scale(1.05);
-  box-shadow: 0 10px 25px rgba(182, 154, 120, 0.3);
-}
-
-.holographic-button:hover::before {
-  opacity: 1;
-  transform: rotate(-45deg) translateY(100%);
-}
-</style>
