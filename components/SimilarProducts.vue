@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { getCardPrice } from "~/utils/pricing";
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useProductStore } from "~/stores/products";
+import { useTypesStore } from "~/stores/types";
 import type { Product } from "~/types/Product";
 
 const props = defineProps<{
@@ -9,10 +9,11 @@ const props = defineProps<{
 }>();
 
 const productStore = useProductStore();
+const typesStore = useTypesStore();
+const loadingSimilar = ref(false);
 
 const SIMILAR_MAX = 12;
 
-// ---------- Similarity Logic ----------
 const normalizeTitle = (s: string) =>
   (s || "")
     .toLowerCase()
@@ -37,6 +38,14 @@ const titleSimilarityScore = (a: string, b: string) => {
   return score;
 };
 
+const categoryNameMap = computed(() => {
+  const map = new Map<number, string>();
+  for (const t of typesStore.types || []) {
+    if (t?.id != null && t.typename) map.set(Number(t.id), t.typename);
+  }
+  return map;
+});
+
 const similarProducts = computed<Product[]>(() => {
   const current = props.product;
   if (!current) return [];
@@ -53,7 +62,7 @@ const similarProducts = computed<Product[]>(() => {
   const allTypeIdsSet = new Set<number>();
 
   for (const p of all) {
-    if (!p?.id || p.id === currentId) continue;
+    if (!p?.id || Number(p.id) === currentId) continue;
     if (!p.type_id) continue;
 
     const tId = Number(p.type_id);
@@ -71,19 +80,14 @@ const similarProducts = computed<Product[]>(() => {
     }
   }
 
-  const sortByNewest = (arr: any[]) =>
-    arr.sort((a, b) => {
-      const itemA = a.p || a;
-      const itemB = b.p || b;
-      const da = itemA.created_at ? new Date(itemA.created_at).getTime() : 0;
-      const db = itemB.created_at ? new Date(itemB.created_at).getTime() : 0;
-      return db - da;
-    });
+  const getTime = (item: Product) => (item.created_at ? new Date(item.created_at).getTime() : 0);
 
-  for (const [tid, arr] of matchesByType.entries()) {
-    arr.sort((a, b) => b.score - a.score || (new Date((b.p as any).created_at).getTime() - new Date((a.p as any).created_at).getTime()));
+  for (const arr of matchesByType.values()) {
+    arr.sort((a, b) => b.score - a.score || getTime(b.p) - getTime(a.p));
   }
-  for (const [tid, arr] of nonMatchesByType.entries()) sortByNewest(arr);
+  for (const arr of nonMatchesByType.values()) {
+    arr.sort((a, b) => getTime(b) - getTime(a));
+  }
 
   const list: Product[] = [];
   const used = new Set<number>();
@@ -119,61 +123,59 @@ const similarProducts = computed<Product[]>(() => {
   return list;
 });
 
-const formatNumber = (num: number | undefined | null) => (num != null ? num.toLocaleString("fa-IR") : "-");
-
-const getPriceLabel = (p: Product) => {
-  if (!Array.isArray(p.product_variants) || p.product_variants.length === 0) return "ناموجود";
-  const c = getCardPrice(p.product_variants);
-  if (!c || c.outOfStock) return "ناموجود";
-  return `${formatNumber(c.price)} تومان`;
-};
-
 onMounted(async () => {
+  // Reuse already-loaded catalog from the layout store; only fetch when empty.
   if (productStore.products.length === 0) {
-    await productStore.fetchProducts();
+    loadingSimilar.value = true;
+    try {
+      await productStore.fetchProducts();
+    } catch (error) {
+      console.error("Error loading similar products:", error);
+    } finally {
+      loadingSimilar.value = false;
+    }
   }
 });
 </script>
 
 <template>
-  <section class="mt-6 px-4">
-    <div class="flex items-center justify-between mb-3">
-      <div class="flex items-center gap-2">
-        <v-icon color="primary" size="30">mdi-sparkles</v-icon>
-        <p class="text-lg font-semibold text-gray-800">محصولات مشابه</p>
-      </div>
-      <!-- <span v-if="similarProducts.length" class="text-[11px] text-gray-400"> {{ formatNumber(similarProducts.length) }} پیشنهاد </span> -->
+  <section
+    v-if="loadingSimilar || similarProducts.length > 0"
+    aria-labelledby="similar-products-heading"
+    class="mt-10 border-t border-brand-200/70 pt-8">
+    <div class="mb-4 flex items-center gap-2">
+      <v-icon icon="mdi-sparkles" color="primary" size="24" aria-hidden="true" />
+      <h2 id="similar-products-heading" class="section-title text-stone-800">محصولات مشابه</h2>
     </div>
 
-    <div v-if="similarProducts.length === 0" class="text-xs text-gray-400 bg-gray-50 border border-dashed border-gray-200 rounded-xl"> فعلاً محصول مشابهی برای نمایش نداریم. </div>
+    <div
+      v-if="loadingSimilar"
+      class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 md:gap-4"
+      aria-busy="true"
+      aria-label="در حال بارگذاری محصولات مشابه">
+      <ProductCardSkeleton v-for="n in 4" :key="n" with-category />
+    </div>
 
-    <v-slide-group v-else :show-arrows="$vuetify.display.smAndUp" class="py-2">
+    <v-slide-group
+      v-else
+      :show-arrows="$vuetify.display.smAndUp"
+      class="similar-slide-group py-1">
       <v-slide-group-item v-for="p in similarProducts" :key="p.id">
-        <NuxtLink :to="`/products/${p.id}`" class="no-underline group text-current block w-44 sm:w-64 me-3 sm:me-4">
-          <div class="rounded-2xl bg-white border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden">
-            <div class="h-36 bg-gray-50 overflow-hidden relative">
-              <img
-                :src="p.image_urls?.[0] || '/placeholder.png'"
-                :alt="p.title"
-                class="w-full h-full object-cover transition-all duration-700 ease-in-out group-hover:scale-110"
-                :class="{ 'group-hover:opacity-0': p.image_urls?.length > 1 }" />
-
-              <img
-                v-if="p.image_urls?.length > 1"
-                :src="p.image_urls[1]"
-                :alt="p.title"
-                class="absolute inset-0 w-full h-full object-cover transition-all duration-500 ease-in-out opacity-0 group-hover:!opacity-100 group-hover:scale-110" />
-            </div>
-            <div class="!p-3">
-              <p class="text-sm text-gray-800 font-semibold line-clamp-2 min-h-[40px]"> {{ p.title }} </p>
-              <div class="mt-2 flex items-center justify-between">
-                <span class="text-[11px] text-gray-400"></span>
-                <span class="text-sm font-black text-gray-900">{{ getPriceLabel(p) }}</span>
-              </div>
-            </div>
-          </div>
-        </NuxtLink>        
+        <div class="w-44 shrink-0 sm:w-52 md:w-56 lg:w-60 me-3 sm:me-4 py-1">
+          <ProductCard
+            :product="p"
+            :category-name="p.type_id ? categoryNameMap.get(Number(p.type_id)) : undefined" />
+        </div>
       </v-slide-group-item>
     </v-slide-group>
   </section>
 </template>
+
+<style scoped>
+.similar-slide-group :deep(.v-slide-group__prev),
+.similar-slide-group :deep(.v-slide-group__next) {
+  min-width: 44px;
+  min-height: 44px;
+  flex-basis: 44px;
+}
+</style>

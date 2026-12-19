@@ -1,21 +1,34 @@
 <script setup lang="ts">
-import { getEffectivePrice, getDiscountPercent } from "~/utils/pricing";
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useProductStore } from "~/stores/products";
-import type { Product, ProductVariant } from "~/types/Product";
-import type { Attribute } from "~/stores/attributes";
 import { useTypesStore } from "~/stores/types";
-import { useToast } from "~/composables/useToast";
-import { useCartStore } from "~/stores/cart";
-import { business } from "~/config/business";
-import type { CartItem } from "~/stores/cart";
+import { useCartStore, type CartItem } from "~/stores/cart";
 import { useAuthStore } from "~/stores/auth";
 import { useCommentsStore, type CommentWithMeta } from "~/stores/comments";
-import SimilarProducts from "~/components/SimilarProducts.vue";
+import { useToast } from "~/composables/useToast";
 import { useGlobalLoading } from "~/composables/useGlobalLoading";
+import { business } from "~/config/business";
+import type { Product, ProductVariant } from "~/types/Product";
+import type { Attribute } from "~/stores/attributes";
+import { getEffectivePrice, hasDiscount, getDiscountPercent } from "~/utils/pricing";
+import { formatNumber, formatPersianDate } from "~/utils/format";
+import {
+  categorizeProductAttributes,
+  resolveInitialVariantSelection,
+  findMatchingVariant,
+  getAttributeOptionStates,
+  findClosestAvailableVariant,
+  extractVariableSelection,
+  clampDetailQuantity,
+  reconcileQuantityForVariant,
+  getCommentAuthorLabel,
+  normalizeGalleryImages,
+  PRODUCT_IMAGE_FALLBACK,
+  type OptionStatus,
+} from "~/utils/productDetail";
+import SimilarProducts from "~/components/SimilarProducts.vue";
 
-// trust row under the product: only statements backed by a page or by the config
 const trustLinks = [
   { to: "/returns", icon: "mdi-history", label: "۷ روز کاری مهلت انصراف" },
   { to: "/shipping", icon: "mdi-truck-outline", label: "شیوه ارسال" },
@@ -23,497 +36,551 @@ const trustLinks = [
   ...(business.payment.cashOnDelivery ? [{ to: "/payment", icon: "mdi-cash", label: "امکان پرداخت در محل" }] : []),
 ];
 
-const cartStore = useCartStore();
-const router = useRouter();
-const authStore = useAuthStore();
-const commentsStore = useCommentsStore();
-
-const { trigger: showToast } = useToast();
 const route = useRoute();
+const router = useRouter();
 const productStore = useProductStore();
 const typesStore = useTypesStore();
-
+const cartStore = useCartStore();
+const authStore = useAuthStore();
+const commentsStore = useCommentsStore();
+const { trigger: showToast } = useToast();
 const { setGlobalLoading } = useGlobalLoading();
-const firstLoadDone = ref(false);
 
-// فعال‌سازی لودینگ بلافاصله در لحظه ستاپ (برای رفرش)
+// Start loading immediately on setup for SSR/refresh parity
 setGlobalLoading(true);
 
+const firstLoadDone = ref(false);
 const loading = ref(true);
+const loadState = ref<"loading" | "ok" | "notFound" | "error">("loading");
 const errorMessage = ref<string | null>(null);
-const isAdmin = computed(() => authStore.isAdmin);
 
-const quantity = ref(1);
 const productId = computed(() => Number(route.params.id));
+
+// Selection & purchase state (single source of truth)
+const selectedOptions = ref<Record<string, string>>({});
+const quantity = ref(1);
+const addedToCart = ref(false);
+const addingToCart = ref(false);
+
+// Gallery state
 const selectedImageIndex = ref(0);
 const galleryOpen = ref(false);
+const failedImageUrls = ref<Set<string>>(new Set());
+const galleryTriggerRef = ref<HTMLButtonElement | null>(null);
+const fullscreenCloseRef = ref<HTMLButtonElement | null>(null);
+const variantSectionRef = ref<HTMLElement | null>(null);
+const buyBoxRef = ref<HTMLElement | null>(null);
+let touchStartX: number | null = null;
+let touchStartY: number | null = null;
+let savedScrollY = 0;
 
-// انتخاب‌های کاربر برای اتریبیوت‌های متغیر
-const selectedOptions = ref<Record<string, string>>({});
-
-// وضعیت CTA: بعد از افزودن کالا، دکمه به «مشاهده سبد خرید» تغییر می‌کند
-const addedToCart = ref(false);
-
-async function pingProductView(pId: number) {
-  if (import.meta.server) return;
-
-  try {
-    const { $supabase } = useNuxtApp();
-    const {
-      data: { session },
-    } = await $supabase.auth.getSession();
-
-    const token = session?.access_token;
-
-    // fire-and-forget (ولی await گذاشتم که اگر خواستی بعداً لاگ بگیری راحت باشه)
-    await $fetch("/api/products/view", {
-      method: "POST",
-      body: { productId: pId },
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
-  } catch (e) {
-    // عمداً silent: نباید UI رو خراب کنه
-    console.warn("view ping failed:", e);
-  }
-}
-
-// ---------- Fetch ----------
-onMounted(() => fetchDetails());
-watch(productId, () => fetchDetails());
-
+// Comments state
 const newCommentText = ref("");
 const replyingTo = ref<CommentWithMeta | null>(null);
 const loginDialog = ref(false);
 const submittingComment = ref(false);
+const deleteDialog = ref(false);
+const commentToDelete = ref<CommentWithMeta | null>(null);
+const deletingComment = ref(false);
 
-const productComments = computed<CommentWithMeta[]>(() => {
-  return commentsStore.commentsByProduct[productId.value] || [];
-});
+// Request race-condition guards
+let activeFetchId = 0;
+let viewPingedForId: number | null = null;
+let isInitializingSelection = false;
+let userChangedSelection = false;
 
-const topLevelComments = computed(() => productComments.value.filter((c) => !c.parent_id));
-const getReplies = (parentId: number) => productComments.value.filter((c) => c.parent_id === parentId);
-
-const formatDate = (iso: string) => {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleDateString("fa-IR-u-ca-persian", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-};
-
-const canDeleteComment = (comment: CommentWithMeta) => {
-  return authStore.isAdmin || authStore.user?.id === comment.user_id;
-};
-
-const startReply = (comment: CommentWithMeta) => {
-  replyingTo.value = comment;
-  document.getElementById("comments")?.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-  });
-};
-
-async function fetchDetails() {
-  setGlobalLoading(true);
-  loading.value = true;
-  errorMessage.value = null;
-  selectedImageIndex.value = 0;
-  selectedOptions.value = {};
-  quantity.value = 1;
-  addedToCart.value = false;
-
-  if (typesStore.types.length === 0) {
-    await typesStore.fetchTypes();
-  }
-
-  try {
-    await productStore.fetchProductDetails(productId.value);
-    const p = product.value;
-    if (p && Array.isArray(p.variants) && p.variants.length > 0) {
-      const existingForThisProduct = cartStore.items.find((i) => i.productId === p.id);
-      if (existingForThisProduct) {
-        const match = p.variants.find((v) => v.id === existingForThisProduct.variantId);
-        if (match) {
-          selectedOptions.value = { ...match.attributes };
-          quantity.value = existingForThisProduct.quantity;
-        }
-      }
-    }
-    if (!productStore.currentProductDetails?.product) {
-      errorMessage.value = "محصول مورد نظر یافت نشد.";
-    } else {
-      pingProductView(productId.value);
-      // ---------- انتخاب هوشمند واریانت پیش‌فرض ----------
-      const details = productStore.currentProductDetails;
-      const variants = (details?.product?.variants ?? []) as ProductVariant[];
-      const attrs = (details?.type_attributes ?? []) as Attribute[];
-
-      if (variants.length > 0) {
-        const best = pickDefaultVariant(attrs, variants);
-        if (best) {
-          // فقط گزینه‌های "متغیر" را داخل selectedOptions می‌ریزیم تا چک تعداد کل attributeها خراب نشود
-          const { variableNames } = deriveFixedAndVariableNames(attrs, variants);
-
-          const nextSelected: Record<string, string> = {};
-          for (const [k, v] of Object.entries(best.attributes || {})) {
-            if (variableNames.has(k)) nextSelected[k] = String(v);
-          }
-          selectedOptions.value = nextSelected;
-        }
-      }
-      // ----------------------------------------------------
-
-      await commentsStore.fetchCommentsForProduct(productId.value);
-    }
-  } catch (err) {
-    errorMessage.value = "خطا در دریافت اطلاعات محصول.";
-    console.error(err);
-  } finally {
-    loading.value = false;
-    firstLoadDone.value = true;
-    setGlobalLoading(false);
-  }
-}
-
-// ---------- Computed ----------
 const product = computed<Product | null>(() => productStore.currentProductDetails?.product || null);
 const typeAttributes = computed<Attribute[]>(() => productStore.currentProductDetails?.type_attributes || []);
-const variantOptions = computed<Record<number, string[]>>(() => productStore.currentProductDetails?.options || {}); // اگر جای دیگری استفاده داری، حفظ شده
+const allVariants = computed<ProductVariant[]>(() => (Array.isArray(product.value?.variants) ? product.value!.variants : []));
 
 const productType = computed(() => {
   if (!product.value) return null;
   return typesStore.types.find((t) => t.id === product.value!.type_id) || null;
 });
 
-const mainImageUrl = computed(() => {
-  return product.value?.image_urls?.[selectedImageIndex.value] || "/images/placeholder.png";
+// Keep SEO title truthful
+useHead(() => ({
+  title: product.value ? `${product.value.title} | مزین شاپ` : "مزین شاپ",
+}));
+
+// ---------- Gallery ----------
+const galleryImages = computed<string[]>(() => normalizeGalleryImages(product.value?.image_urls, failedImageUrls.value, PRODUCT_IMAGE_FALLBACK));
+const hasMultipleImages = computed(() => galleryImages.value.length > 1);
+const activeImageUrl = computed(() => galleryImages.value[selectedImageIndex.value] || PRODUCT_IMAGE_FALLBACK);
+
+const rawImageUrls = computed<string[]>(() => {
+  const urls = (product.value?.image_urls || []).map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean);
+  return urls.length ? urls : [PRODUCT_IMAGE_FALLBACK];
 });
 
-const thumbnailImages = computed(() => {
-  return product.value?.image_urls || [];
-});
-
-// همهٔ وریِنت‌ها به صورت امن
-const allVariants = computed<ProductVariant[]>(() => product.value?.variants ?? []);
-
-// یکتاهای هر اتریبیوت بر اساس همهٔ وریِنت‌های این محصول
-const uniqueAttributeValues = computed(() => {
-  const uniqueValues: Record<string, Set<string>> = {};
-  if (!product.value || !product.value.variants) return uniqueValues;
-
-  // نام همهٔ ویژگی‌ها از typeAttributes
-  typeAttributes.value.forEach((attr) => {
-    uniqueValues[attr.name] = new Set<string>();
-  });
-
-  // پر کردن ست‌ها از روی وریِنت‌ها
-  product.value.variants.forEach((variant) => {
-    Object.entries(variant.attributes).forEach(([key, value]) => {
-      if (uniqueValues[key]) uniqueValues[key].add(value);
-    });
-  });
-
-  return uniqueValues;
-});
-
-// دسته‌بندی ویژگی‌ها به ثابت/متغیر
-const categorizedAttributes = computed(() => {
-  const fixed: { name: string; value: string }[] = [];
-  const variable: Attribute[] = [];
-
-  typeAttributes.value.forEach((attr) => {
-    const values = uniqueAttributeValues.value[attr.name];
-    if (values && values.size === 1) {
-      fixed.push({ name: attr.name, value: Array.from(values)[0] });
-    } else if (values && values.size > 1) {
-      variable.push(attr);
-    }
-  });
-  return { fixed, variable };
-});
-
-// وریِنت انتخاب‌شده بر اساس selectedOptions + fixed attributes
-const selectedVariant = computed<ProductVariant | null>(() => {
-  if (!product.value || !product.value.variants) return null;
-
-  // انتخاب‌ها + ثابت‌ها
-  const combined: Record<string, string> = { ...selectedOptions.value };
-  categorizedAttributes.value.fixed.forEach((attr) => {
-    combined[attr.name] = attr.value;
-  });
-
-  // اگر هنوز همهٔ ویژگی‌ها انتخاب نشده
-  if (Object.keys(combined).length !== typeAttributes.value.length) return null;
-
-  // یافتن وریِنت دقیق
-  return (
-    product.value.variants.find((variant) => {
-      const vKeys = Object.keys(variant.attributes).sort();
-      const cKeys = Object.keys(combined).sort();
-      if (vKeys.length !== cKeys.length) return false;
-      return JSON.stringify(Object.fromEntries(vKeys.map((k) => [k, variant.attributes[k]]))) === JSON.stringify(Object.fromEntries(cKeys.map((k) => [k, combined[k]])));
-    }) || null
-  );
-});
-
-const existingCartItemForSelectedVariant = computed<CartItem | null>(() => {
-  if (!selectedVariant.value) return null;
-  return cartStore.items.find((i) => i.variantId === selectedVariant.value.id) || null;
-});
-
-// قیمت فعلی (null اگر هنوز وریِنت کامل نشده)
-const currentPrice = computed<number | null>(() => {
-  if (!selectedVariant.value) return null;
-  return getEffectivePrice(selectedVariant.value);
-});
-
-const hasDiscountOnSelected = computed(() => (selectedVariant.value ? isValidDiscount(selectedVariant.value) : false));
-
-const selectedOldPrice = computed<number | null>(() => {
-  if (!selectedVariant.value) return null;
-  const p = Number((selectedVariant.value as any).price);
-  return Number.isFinite(p) ? p : null;
-});
-
-const selectedDiscountedPrice = computed<number | null>(() => {
-  if (!selectedVariant.value) return null;
-  if (!isValidDiscount(selectedVariant.value)) return null;
-  const dp = Number((selectedVariant.value as any).discounted_price);
-  return Number.isFinite(dp) ? dp : null;
-});
-
-const selectedDiscountPercent = computed<number>(() => {
-  if (!selectedVariant.value) return 0;
-  if (!isValidDiscount(selectedVariant.value)) return 0;
-  return getDiscountPercent(selectedVariant.value);
-});
-
-const showDiscountFire = computed(() => selectedDiscountPercent.value >= 40);
-
-const isInvalidCombination = computed(() => allVariableSelected.value && !selectedVariant.value && (allVariants.value?.length || 0) > 0);
-
-// ---------- Helpers ----------
-const formatNumber = (num: number | undefined | null) => (num != null ? num.toLocaleString("fa-IR") : "-");
-
-// ---------------- Discount helpers ----------------
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-
-const isValidDiscount = (v: any) => {
-  const price = Number(v?.price);
-  const dp = v?.discounted_price == null ? null : Number(v.discounted_price);
-  const percent = v?.discount_percent == null ? null : Number(v.discount_percent);
-
-  if (!Number.isFinite(price) || price <= 0) return false;
-  if (dp == null || !Number.isFinite(dp) || dp <= 0) return false;
-  if (dp >= price) return false;
-
-  // percent optional but if exists should be sane
-  if (percent != null) {
-    if (!Number.isFinite(percent)) return false;
-    if (percent <= 0 || percent > 100) return false;
-  }
-  return true;
-};
-
-const getDiscountAmount = (v: any) => {
-  const price = Number(v?.price);
-  const dp = v?.discounted_price == null ? null : Number(v.discounted_price);
-  if (!Number.isFinite(price) || price <= 0 || dp == null || !Number.isFinite(dp)) return 0;
-  return Math.max(0, price - dp);
-};
-
-// derive fixed/variable attribute names (same logic as categorizedAttributes but inline for initial pick)
-function deriveFixedAndVariableNames(attrs: Attribute[], variants: ProductVariant[]) {
-  const map: Record<string, Set<string>> = {};
-  for (const a of attrs) map[a.name] = new Set<string>();
-
-  for (const v of variants) {
-    for (const [k, val] of Object.entries(v.attributes || {})) {
-      if (map[k]) map[k].add(String(val));
-    }
-  }
-
-  const fixedNames = new Set<string>();
-  const variableNames = new Set<string>();
-  for (const a of attrs) {
-    const s = map[a.name];
-    if (!s || s.size === 0) continue;
-    if (s.size === 1) fixedNames.add(a.name);
-    else variableNames.add(a.name);
-  }
-  return { fixedNames, variableNames };
+function handleImageError(rawIndex: number) {
+  const rawUrl = rawImageUrls.value[rawIndex];
+  if (!rawUrl || rawUrl === PRODUCT_IMAGE_FALLBACK) return;
+  if (failedImageUrls.value.has(rawUrl)) return;
+  const next = new Set(failedImageUrls.value);
+  next.add(rawUrl);
+  failedImageUrls.value = next;
 }
 
-// pick default variant (prefer best valid discount; else cheapest in-stock)
-function pickDefaultVariant(attrs: Attribute[], variants: ProductVariant[]) {
-  const inStock = variants.filter((v: any) => Number(v?.stock_quantity ?? 0) > 0);
-  const list = inStock.length ? inStock : variants;
-
-  // 1) best discounted
-  const discounted = list.filter((v: any) => isValidDiscount(v));
-  if (discounted.length) {
-    return discounted.sort((a: any, b: any) => {
-      const pa = getDiscountPercent(a);
-      const pb = getDiscountPercent(b);
-      if (pb !== pa) return pb - pa;
-
-      const da = getDiscountAmount(a);
-      const db = getDiscountAmount(b);
-      if (db !== da) return db - da;
-
-      const sa = Number(a?.stock_quantity ?? 0);
-      const sb = Number(b?.stock_quantity ?? 0);
-      if (sb !== sa) return sb - sa;
-
-      // tie-break: newer
-      return Number(b?.id ?? 0) - Number(a?.id ?? 0);
-    })[0];
-  }
-
-  // 2) otherwise cheapest effective price
-  return list.slice().sort((a: any, b: any) => {
-    const ea = getEffectivePrice(a);
-    const eb = getEffectivePrice(b);
-    if (ea !== eb) return ea - eb;
-
-    const sa = Number(a?.stock_quantity ?? 0);
-    const sb = Number(b?.stock_quantity ?? 0);
-    if (sb !== sa) return sb - sa;
-
-    return Number(b?.id ?? 0) - Number(a?.id ?? 0);
-  })[0];
-}
-// --------------------------------------------------
-
-const allVariableSelected = computed(() => categorizedAttributes.value.variable.every((attr) => !!selectedOptions.value[attr.name]));
-
-const selectImage = (index: number) => {
+function selectImage(index: number) {
+  if (index < 0 || index >= galleryImages.value.length) return;
   selectedImageIndex.value = index;
-};
+}
 
-const handleOptionChange = () => {
-  quantity.value = 1;
-  addedToCart.value = false;
-};
+function stepImage(delta: number) {
+  const len = galleryImages.value.length;
+  if (len <= 1) return;
+  selectedImageIndex.value = (selectedImageIndex.value + delta + len) % len;
+}
 
-// ---------- Quantity ----------
-const increment = () => {
-  if (selectedVariant.value && quantity.value < selectedVariant.value.stock_quantity) {
-    quantity.value++;
-  } else if (selectedVariant.value) {
-    showToast(`حداکثر موجودی این نسخه (${selectedVariant.value.stock_quantity} عدد) در انبار است.`, "error");
+function onGalleryTouchStart(e: TouchEvent) {
+  const t = e.touches[0];
+  if (!t) return;
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+}
+
+function onGalleryTouchEnd(e: TouchEvent) {
+  if (touchStartX === null || touchStartY === null || !hasMultipleImages.value) return;
+  const t = e.changedTouches[0];
+  if (!t) return;
+  const dx = t.clientX - touchStartX;
+  const dy = t.clientY - touchStartY;
+  touchStartX = null;
+  touchStartY = null;
+  if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return;
+  // RTL-aware swipe: swiping right advances to next image in RTL reading flow
+  stepImage(dx > 0 ? 1 : -1);
+}
+
+function openFullscreenGallery() {
+  if (import.meta.client) {
+    savedScrollY = window.scrollY;
+  }
+  galleryOpen.value = true;
+}
+
+function closeFullscreenGallery() {
+  galleryOpen.value = false;
+}
+
+function onFullscreenKeydown(e: KeyboardEvent) {
+  if (!galleryOpen.value) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeFullscreenGallery();
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    // In RTL, ArrowLeft moves to next image
+    stepImage(1);
+  } else if (e.key === "ArrowRight") {
+    e.preventDefault();
+    stepImage(-1);
+  }
+}
+
+watch(galleryOpen, async (open) => {
+  if (!import.meta.client) return;
+  if (open) {
+    window.addEventListener("keydown", onFullscreenKeydown);
+    await nextTick();
+    fullscreenCloseRef.value?.focus();
   } else {
-    quantity.value++;
+    window.removeEventListener("keydown", onFullscreenKeydown);
+    await nextTick();
+    galleryTriggerRef.value?.focus({ preventScroll: true });
+    window.scrollTo({ top: savedScrollY, behavior: "instant" as ScrollBehavior });
   }
-  // هر تغییری در تعداد ⇒ CTA به حالت افزودن برگردد
+});
+
+onBeforeUnmount(() => {
+  if (import.meta.client) {
+    window.removeEventListener("keydown", onFullscreenKeydown);
+  }
+  setGlobalLoading(false);
+});
+
+// ---------- Attributes & Variants ----------
+const categorized = computed(() => categorizeProductAttributes(typeAttributes.value, allVariants.value));
+
+const optionStatesByAttr = computed(() => {
+  const result: Record<string, ReturnType<typeof getAttributeOptionStates>> = {};
+  for (const attr of categorized.value.variable) {
+    const vals = categorized.value.valuesByName[attr.name] || [];
+    result[attr.name] = getAttributeOptionStates(allVariants.value, attr.name, vals, selectedOptions.value, categorized.value.fixed);
+  }
+  return result;
+});
+
+const selectedVariant = computed<ProductVariant | null>(() => {
+  return findMatchingVariant(allVariants.value, selectedOptions.value, categorized.value.fixed, categorized.value.variable);
+});
+
+const allVariableSelected = computed(() => categorized.value.variable.every((attr) => Boolean(selectedOptions.value[attr.name])));
+
+const hasVariants = computed(() => allVariants.value.length > 0);
+const isIncompleteSelection = computed(() => hasVariants.value && categorized.value.variable.length > 0 && !allVariableSelected.value);
+const isInvalidCombination = computed(() => hasVariants.value && allVariableSelected.value && !selectedVariant.value);
+const isOutOfStock = computed(() => !hasVariants.value || (selectedVariant.value !== null && Number(selectedVariant.value.stock_quantity ?? 0) <= 0));
+
+const selectedStock = computed(() => {
+  if (!selectedVariant.value) return 0;
+  const n = Number(selectedVariant.value.stock_quantity ?? 0);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+});
+
+const existingCartItem = computed<CartItem | null>(() => {
+  if (!selectedVariant.value) return null;
+  return cartStore.items.find((i) => i.variantId === selectedVariant.value!.id) || null;
+});
+
+// Pricing strictly via utils/pricing.ts
+const currentPrice = computed<number | null>(() => (selectedVariant.value ? getEffectivePrice(selectedVariant.value) : null));
+const selectedHasDiscount = computed(() => (selectedVariant.value ? hasDiscount(selectedVariant.value) : false));
+const selectedOriginalPrice = computed<number | null>(() => {
+  if (!selectedVariant.value || !selectedHasDiscount.value) return null;
+  const p = Number(selectedVariant.value.price);
+  return Number.isFinite(p) && p > 0 ? p : null;
+});
+const selectedDiscountPercent = computed(() => (selectedVariant.value && selectedHasDiscount.value ? getDiscountPercent(selectedVariant.value) : 0));
+
+const optionStatusLabel = (status: OptionStatus, inStockCount: number): string | null => {
+  if (status === "impossible") return "ترکیب ناموجود";
+  if (status === "soldOut") return "ناموجود";
+  if (status === "selected" && inStockCount === 0) return "ناموجود";
+  return null;
+};
+
+const getOptionAriaLabel = (attrName: string, value: string, status: OptionStatus, inStockCount: number): string => {
+  const parts = [`${attrName}: ${value}`];
+  if (status === "selected") parts.push("انتخاب‌شده");
+  if (status === "impossible") parts.push("ترکیب ناموجود");
+  else if (status === "soldOut" || (status === "selected" && inStockCount === 0)) parts.push("ناموجود");
+  return parts.join("، ");
+};
+
+const getOptionClasses = (status: OptionStatus, inStockCount: number): string => {
+  if (status === "selected") {
+    return inStockCount === 0
+      ? "border-error bg-error/10 text-error ring-2 ring-error/25"
+      : "border-primary bg-primary text-[#fff] shadow-resting";
+  }
+  if (status === "impossible") {
+    return "border-dashed border-stone-300 bg-stone-50 text-stone-500 hover:border-brand-400";
+  }
+  if (status === "soldOut") {
+    return "border-stone-300 bg-stone-100 text-stone-600 line-through decoration-stone-400 hover:border-brand-400";
+  }
+  return "border-brand-200 bg-[#fff] text-stone-800 hover:border-primary hover:bg-brand-50";
+};
+
+function selectOption(attrName: string, value: string) {
+  userChangedSelection = true;
+  selectedOptions.value = {
+    ...selectedOptions.value,
+    [attrName]: value,
+  };
   addedToCart.value = false;
-};
+  const nextVariant = findMatchingVariant(allVariants.value, selectedOptions.value, categorized.value.fixed, categorized.value.variable);
+  quantity.value = reconcileQuantityForVariant(nextVariant, cartStore.items);
+}
 
-const decrement = () => {
-  if (quantity.value > 1) {
-    quantity.value--;
-    addedToCart.value = false;
-  }
-};
+const recoveryVariant = computed<ProductVariant | null>(() => {
+  if (!isInvalidCombination.value && !isOutOfStock.value) return null;
+  const candidate = findClosestAvailableVariant(allVariants.value, selectedOptions.value);
+  if (!candidate || Number(candidate.stock_quantity ?? 0) <= 0) return null;
+  return candidate;
+});
 
-// هر تغییری در productId یا تصویر اصلی هم CTA را برمی‌گرداند (سخت‌گیرانه طبق درخواستت)
-watch(
-  [productId, selectedImageIndex, selectedOptions],
-  () => {
-    addedToCart.value = false;
-  },
-  { deep: true }
-);
+function applyRecoveryVariant() {
+  const target = recoveryVariant.value;
+  if (!target) return;
+  selectedOptions.value = extractVariableSelection(target, categorized.value.variableNames);
+  quantity.value = reconcileQuantityForVariant(target, cartStore.items);
+  addedToCart.value = false;
+  showToast("نزدیک‌ترین نسخهٔ موجود انتخاب شد.", "info");
+}
 
-// همچنین اگر selectedOptions تغییر کند (برای هر دلیل دیگری)
-watch(
-  selectedOptions,
-  () => {
-    quantity.value = 1;
-    addedToCart.value = false;
-  },
-  { deep: true }
-);
-watch(
-  () => selectedVariant.value,
-  (v) => {
-    if (!v) return;
-    const existing = cartStore.items.find((i) => i.variantId === v.id);
-    quantity.value = existing ? existing.quantity : 1;
-    addedToCart.value = false; // کاربر دوباره روی CTA تصمیم بگیرد
-  }
-);
+function updateQuantity(nextVal: number) {
+  quantity.value = clampDetailQuantity(nextVal, selectedStock.value || 1);
+  addedToCart.value = false;
+}
 
-// ---------- CTA behavior ----------
-const handleAddToCart = async () => {
-  if (!addedToCart.value) {
-    if (product.value && selectedVariant.value) {
-      try {
-        await cartStore.addItem(product.value, selectedVariant.value, quantity.value); // ← await
-        showToast("محصول به سبد خرید اضافه شد!", "success");
-        addedToCart.value = true;
-      } catch (error: any) {
-        showToast(error?.message || "خطا در افزودن به سبد خرید", "error");
-      }
-    } else {
-      showToast("لطفاً تمام گزینه‌های محصول را انتخاب کنید.", "error");
-    }
-  } else {
-    router.push("/shoppingcard");
-  }
-};
-
-// برای سادگی قالب
+// ---------- CTA ----------
 const primaryCtaLabel = computed(() => {
+  if (addingToCart.value) return "در حال افزودن...";
   if (addedToCart.value) return "مشاهده سبد خرید";
-  if (selectedVariant.value && selectedVariant.value.stock_quantity === 0) return "موجود نیست";
+  if (!hasVariants.value) return "ناموجود";
+  if (isIncompleteSelection.value) return "انتخاب گزینه‌ها";
+  if (isInvalidCombination.value) return "ترکیب ناموجود";
+  if (isOutOfStock.value) return "موجود نیست";
   return "افزودن به سبد خرید";
 });
 
-const primaryCtaIcon = computed(() => (addedToCart.value ? "mdi-cart" : "mdi-cart-plus"));
-
-const isPrimaryCtaDisabled = computed(() => {
-  if (addedToCart.value) return false;
-  // وریِنت معتبر و موجودی > 0 لازم است
-  if (isInvalidCombination.value) return true;
-  return !selectedVariant.value || selectedVariant.value.stock_quantity === 0;
+const primaryCtaIcon = computed(() => {
+  if (addedToCart.value) return "mdi-cart-check";
+  if (isIncompleteSelection.value) return "mdi-tune-variant";
+  if (isInvalidCombination.value || isOutOfStock.value) return "mdi-close-circle-outline";
+  return "mdi-cart-plus";
 });
 
-const submitComment = async () => {
+const isPrimaryCtaDisabled = computed(() => {
+  if (addingToCart.value) return true;
+  if (addedToCart.value) return false;
+  if (!hasVariants.value || isInvalidCombination.value || isOutOfStock.value) return true;
+  if (isIncompleteSelection.value) return true;
+  return !selectedVariant.value;
+});
+
+async function handleAddToCart() {
+  if (addingToCart.value) return;
+  if (addedToCart.value) {
+    await router.push("/shoppingcard");
+    return;
+  }
+  if (!product.value || !selectedVariant.value) {
+    showToast("لطفاً تمام گزینه‌های محصول را انتخاب کنید.", "error");
+    return;
+  }
+  if (selectedStock.value <= 0) {
+    showToast("موجودی این نسخه به اتمام رسیده است.", "error");
+    return;
+  }
+
+  const safeQty = clampDetailQuantity(quantity.value, selectedStock.value);
+  quantity.value = safeQty;
+
+  addingToCart.value = true;
+  try {
+    await cartStore.addItem(product.value, selectedVariant.value, safeQty);
+    showToast("محصول به سبد خرید اضافه شد.", "success");
+    addedToCart.value = true;
+  } catch (error: any) {
+    addedToCart.value = false;
+    showToast(error?.message || "خطا در افزودن به سبد خرید.", "error");
+  } finally {
+    addingToCart.value = false;
+  }
+}
+
+function focusSelectionOrBuyBox() {
+  const prefersReduced = import.meta.client && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const behavior: ScrollBehavior = prefersReduced ? "instant" : "smooth";
+  const target = isIncompleteSelection.value || isInvalidCombination.value ? variantSectionRef.value : buyBoxRef.value;
+  target?.scrollIntoView({ behavior, block: "center" });
+}
+
+function handleMobileBarAction() {
+  if (addedToCart.value) {
+    router.push("/shoppingcard");
+    return;
+  }
+  if (isIncompleteSelection.value || isInvalidCombination.value) {
+    focusSelectionOrBuyBox();
+    return;
+  }
+  if (isOutOfStock.value) {
+    focusSelectionOrBuyBox();
+    return;
+  }
+  handleAddToCart();
+}
+
+// ---------- Fetch & Lifecycle ----------
+function resetProductState() {
+  selectedImageIndex.value = 0;
+  galleryOpen.value = false;
+  failedImageUrls.value = new Set();
+  selectedOptions.value = {};
+  quantity.value = 1;
+  addedToCart.value = false;
+  addingToCart.value = false;
+  replyingTo.value = null;
+  newCommentText.value = "";
+  loginDialog.value = false;
+  deleteDialog.value = false;
+  commentToDelete.value = null;
+  deletingComment.value = false;
+  userChangedSelection = false;
+}
+
+async function pingProductView(pId: number) {
+  if (import.meta.server) return;
+  if (viewPingedForId === pId) return;
+  viewPingedForId = pId;
+
+  try {
+    const { $supabase } = useNuxtApp();
+    const {
+      data: { session },
+    } = await $supabase.auth.getSession();
+    const token = session?.access_token;
+
+    await $fetch("/api/products/view", {
+      method: "POST",
+      body: { productId: pId },
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+  } catch (e) {
+    console.warn("view ping failed:", e);
+  }
+}
+
+async function fetchDetails() {
+  const fetchId = ++activeFetchId;
+  const targetId = productId.value;
+
+  setGlobalLoading(true);
+  loading.value = true;
+  loadState.value = "loading";
+  errorMessage.value = null;
+  resetProductState();
+
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    loadState.value = "notFound";
+    errorMessage.value = "محصول مورد نظر یافت نشد.";
+    loading.value = false;
+    firstLoadDone.value = true;
+    setGlobalLoading(false);
+    return;
+  }
+
+  try {
+    if (typesStore.types.length === 0) {
+      await typesStore.fetchTypes();
+    }
+    if (fetchId !== activeFetchId) return;
+
+    const result = await productStore.fetchProductDetails(targetId);
+    if (fetchId !== activeFetchId || result.status === "stale") return;
+
+    if (result.status === "error") {
+      loadState.value = "error";
+      errorMessage.value = "دریافت اطلاعات محصول با خطا مواجه شد. لطفاً دوباره تلاش کنید.";
+      return;
+    }
+
+    if (result.status === "notFound" || !result.data?.product) {
+      loadState.value = "notFound";
+      errorMessage.value = "محصول مورد نظر یافت نشد.";
+      return;
+    }
+
+    const details = result.data;
+    const variants = (details.product.variants ?? []) as ProductVariant[];
+    const attrs = (details.type_attributes ?? []) as Attribute[];
+
+    isInitializingSelection = true;
+    const initial = resolveInitialVariantSelection(variants, attrs, cartStore.items, Number(details.product.id));
+    selectedOptions.value = initial.selectedOptions;
+    quantity.value = initial.quantity;
+    isInitializingSelection = false;
+
+    loadState.value = "ok";
+    pingProductView(targetId);
+
+    // Fetch comments independently so comment failure does not break the product page
+    commentsStore.fetchCommentsForProduct(targetId);
+  } catch (err) {
+    if (fetchId !== activeFetchId) return;
+    console.error("fetchDetails unexpected error:", err);
+    loadState.value = "error";
+    errorMessage.value = "دریافت اطلاعات محصول با خطا مواجه شد. لطفاً دوباره تلاش کنید.";
+  } finally {
+    if (fetchId === activeFetchId) {
+      loading.value = false;
+      firstLoadDone.value = true;
+      setGlobalLoading(false);
+    }
+  }
+}
+
+onMounted(() => fetchDetails());
+watch(productId, (nextId, prevId) => {
+  if (nextId !== prevId) {
+    viewPingedForId = null;
+    fetchDetails();
+  }
+});
+
+// Reconcile restored cart variant if cart hydrates after product details finish loading
+watch(
+  () => cartStore.items,
+  (items) => {
+    if (userChangedSelection || loadState.value !== "ok" || !product.value) return;
+    const initial = resolveInitialVariantSelection(allVariants.value, typeAttributes.value, items, Number(product.value.id));
+    if (initial.restoredFromCart) {
+      isInitializingSelection = true;
+      selectedOptions.value = initial.selectedOptions;
+      quantity.value = initial.quantity;
+      isInitializingSelection = false;
+    }
+  },
+  { deep: true },
+);
+
+// Keep cart/quantity consistent if image changes or selection resets outside init
+watch(selectedImageIndex, () => {
+  if (!isInitializingSelection) {
+    addedToCart.value = false;
+  }
+});
+
+// ---------- Comments ----------
+const productComments = computed<CommentWithMeta[]>(() => commentsStore.commentsByProduct[productId.value] || []);
+const commentsLoading = computed(() => Boolean(commentsStore.loadingByProduct[productId.value]));
+const commentsError = computed(() => commentsStore.errorByProduct[productId.value] || null);
+const topLevelComments = computed(() => productComments.value.filter((c) => !c.parent_id));
+const getReplies = (parentId: number) => productComments.value.filter((c) => c.parent_id === parentId);
+
+const canDeleteComment = (comment: CommentWithMeta) => authStore.isAdmin || authStore.user?.id === comment.user_id;
+
+function startReply(comment: CommentWithMeta) {
+  if (!authStore.isLoggedIn) {
+    loginDialog.value = true;
+    return;
+  }
+  replyingTo.value = comment;
+  const prefersReduced = import.meta.client && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("comment-form")?.scrollIntoView({ behavior: prefersReduced ? "instant" : "smooth", block: "center" });
+}
+
+function retryComments() {
+  commentsStore.fetchCommentsForProduct(productId.value);
+}
+
+async function submitComment() {
   if (!authStore.isLoggedIn) {
     loginDialog.value = true;
     return;
   }
   if (!product.value) return;
   const text = newCommentText.value.trim();
-  if (!text) return;
+  if (!text || submittingComment.value) return;
 
   submittingComment.value = true;
   try {
     await commentsStore.addComment(product.value.id, text, replyingTo.value?.id ?? null, null);
-    showToast("از ثبت نظر شما متشکریم. پس از تایید ادمین نمایش داده می‌شود.", "success");
+    showToast("از ثبت نظر شما متشکریم. پس از تأیید ادمین نمایش داده می‌شود.", "success");
     newCommentText.value = "";
     replyingTo.value = null;
   } catch (error: any) {
-    showToast(error?.message || "خطا در ثبت نظر", "error");
+    // Preserve user draft on failure
+    showToast(error?.message || "خطا در ثبت نظر.", "error");
   } finally {
     submittingComment.value = false;
   }
-};
+}
 
-const handleLoginRedirect = () => {
+function handleLoginRedirect() {
   loginDialog.value = false;
   router.push({
     path: "/login",
-    query: { redirect: route.fullPath + "#comments" },
+    query: { redirect: `${route.fullPath}#comments` },
   });
-};
+}
 
-const toggleLike = async (comment: CommentWithMeta) => {
+async function toggleLike(comment: CommentWithMeta) {
   if (!authStore.isLoggedIn) {
     loginDialog.value = true;
     return;
@@ -522,11 +589,11 @@ const toggleLike = async (comment: CommentWithMeta) => {
   try {
     await commentsStore.toggleVote(comment.id, newValue);
   } catch (error: any) {
-    showToast(error?.message || "خطا در ثبت لایک", "error");
+    showToast(error?.message || "خطا در ثبت لایک.", "error");
   }
-};
+}
 
-const toggleDislike = async (comment: CommentWithMeta) => {
+async function toggleDislike(comment: CommentWithMeta) {
   if (!authStore.isLoggedIn) {
     loginDialog.value = true;
     return;
@@ -535,516 +602,674 @@ const toggleDislike = async (comment: CommentWithMeta) => {
   try {
     await commentsStore.toggleVote(comment.id, newValue);
   } catch (error: any) {
-    showToast(error?.message || "خطا در ثبت دیسلایک", "error");
+    showToast(error?.message || "خطا در ثبت دیسلایک.", "error");
   }
-};
+}
 
-const deleteComment = async (comment: CommentWithMeta) => {
+function requestDeleteComment(comment: CommentWithMeta) {
   if (!canDeleteComment(comment)) return;
-  if (!confirm("آیا از حذف این نظر مطمئن هستید؟")) return;
+  commentToDelete.value = comment;
+  deleteDialog.value = true;
+}
 
+async function confirmDeleteComment() {
+  const target = commentToDelete.value;
+  if (!target || deletingComment.value) return;
+
+  deletingComment.value = true;
   try {
-    await commentsStore.deleteComment(comment.id);
+    await commentsStore.deleteComment(target.id);
     showToast("نظر حذف شد.", "success");
+    deleteDialog.value = false;
+    commentToDelete.value = null;
   } catch (error: any) {
-    showToast(error?.message || "خطا در حذف نظر", "error");
+    showToast(error?.message || "خطا در حذف نظر.", "error");
+  } finally {
+    deletingComment.value = false;
   }
-};
+}
 </script>
 
 <template>
-  <div>
-    <div v-if="!firstLoadDone" class="w-full h-[80vh] flex items-center justify-center">
-      <AppLoader />
+  <div class="page-container py-4 pb-24 md:py-6 md:pb-10 lg:py-8">
+    <!-- Loading state -->
+    <div v-if="!firstLoadDone || loadState === 'loading'" class="grid grid-cols-1 gap-6 md:grid-cols-12" aria-busy="true" aria-label="در حال بارگذاری اطلاعات محصول">
+      <div class="md:col-span-6 lg:col-span-4">
+        <div class="aspect-square w-full animate-pulse rounded-card bg-stone-200 motion-reduce:animate-none"></div>
+      </div>
+      <div class="flex flex-col gap-4 md:col-span-6 lg:col-span-5">
+        <div class="h-6 w-1/3 animate-pulse rounded bg-stone-200 motion-reduce:animate-none"></div>
+        <div class="h-8 w-3/4 animate-pulse rounded bg-stone-200 motion-reduce:animate-none"></div>
+        <div class="h-12 w-full animate-pulse rounded-input bg-stone-200 motion-reduce:animate-none"></div>
+        <div class="h-32 w-full animate-pulse rounded-card bg-stone-200 motion-reduce:animate-none"></div>
+      </div>
+      <div class="md:col-span-12 lg:col-span-3">
+        <div class="h-56 w-full animate-pulse rounded-panel bg-stone-200 motion-reduce:animate-none"></div>
+      </div>
     </div>
 
-    <div v-else-if="errorMessage" class="text-center py-10 text-red-500">
-      <v-alert type="error" prominent>{{ errorMessage }}</v-alert>
-    </div>
-    <div v-else-if="product">
-      <div class="grid grid-cols-12 lg:px-4 gap-y-6 md:gap-x-5 lg:gap-x-6 xl:gap-x-12 lg:py-8 relative">
-        <!-- product image -->
-        <div class="col-span-12 md:col-span-5 lg:col-span-4 min-w-0">
-          <div class="lg:sticky lg:top-[calc(var(--header-height)+1rem)] transition-all duration-300">
-            <div class="relative group overflow-hidden rounded-2xl shadow-lg border border-gray-100 bg-white aspect-square">
-              <v-carousel v-model="selectedImageIndex" hide-delimiters :show-arrows="thumbnailImages.length > 1 ? 'hover' : false" height="100%" color="primary">
-                <v-carousel-item v-for="(imgUrl, index) in thumbnailImages" :key="index" :src="imgUrl" cover class="cursor-zoom-in" @click="galleryOpen = true"></v-carousel-item>
-              </v-carousel>
+    <!-- Error state with retry -->
+    <UiEmptyState
+      v-else-if="loadState === 'error'"
+      icon="mdi-alert-circle-outline"
+      title="خطا در دریافت اطلاعات محصول"
+      :description="errorMessage || 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.'"
+      action-label="تلاش مجدد"
+      @action="fetchDetails" />
+
+    <!-- Not found state -->
+    <UiEmptyState
+      v-else-if="loadState === 'notFound' || !product"
+      icon="mdi-package-variant-remove"
+      title="محصول مورد نظر یافت نشد"
+      description="ممکن است این محصول حذف شده باشد یا نشانی واردشده صحیح نباشد."
+      action-label="مشاهده همه محصولات"
+      action-to="/products" />
+
+    <!-- Main product detail -->
+    <div v-else>
+      <!-- Breadcrumb -->
+      <nav aria-label="مسیر صفحه" class="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-stone-600">
+        <NuxtLink to="/" class="inline-flex min-h-11 items-center px-1 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary rounded">خانه</NuxtLink>
+        <v-icon icon="mdi-chevron-left" size="16" class="text-stone-400" aria-hidden="true" />
+        <NuxtLink to="/products" class="inline-flex min-h-11 items-center px-1 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary rounded">محصولات</NuxtLink>
+        <template v-if="productType">
+          <v-icon icon="mdi-chevron-left" size="16" class="text-stone-400" aria-hidden="true" />
+          <NuxtLink
+            :to="{ path: '/products', query: { type: productType.id } }"
+            class="inline-flex min-h-11 items-center px-1 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary rounded">
+            {{ productType.typename }}
+          </NuxtLink>
+        </template>
+      </nav>
+
+      <!-- Responsive 1 / 2 / 3 column hero -->
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-12 md:gap-x-6 lg:gap-x-8">
+        <!-- Gallery Column -->
+        <div class="min-w-0 md:col-span-6 lg:col-span-4">
+          <div class="lg:sticky lg:top-[calc(var(--header-height)+1rem)]">
+            <div
+              class="relative aspect-square w-full overflow-hidden rounded-card border-[1px] border-brand-200 bg-[#fff] shadow-resting"
+              @touchstart.passive="onGalleryTouchStart"
+              @touchend.passive="onGalleryTouchEnd">
+              <button
+                ref="galleryTriggerRef"
+                type="button"
+                class="block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                :aria-label="`بزرگ‌نمایی تصویر ${formatNumber(selectedImageIndex + 1)} از ${formatNumber(galleryImages.length)} ${product.title}`"
+                @click="openFullscreenGallery">
+                <img
+                  :src="activeImageUrl"
+                  :alt="`${product.title} — تصویر ${formatNumber(selectedImageIndex + 1)}`"
+                  class="h-full w-full object-cover transition-transform duration-300 motion-reduce:transition-none"
+                  :class="{ 'grayscale opacity-[0.7]': !hasVariants || isOutOfStock }"
+                  @error="handleImageError(selectedImageIndex)" />
+              </button>
+
+              <!-- Discount badge -->
+              <span
+                v-if="hasVariants && !isOutOfStock && selectedDiscountPercent > 0"
+                class="pointer-events-none absolute top-3 start-3 rounded-full bg-error px-3 py-1 text-xs font-bold leading-5 text-[#fff]">
+                ٪{{ formatNumber(selectedDiscountPercent) }} تخفیف
+              </span>
+
+              <!-- Gallery prev/next buttons -->
+              <template v-if="hasMultipleImages">
+                <button
+                  type="button"
+                  class="absolute top-1/2 start-2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#fff]/90 text-stone-800 shadow-resting cursor-pointer hover:bg-[#fff] focus-visible:outline-2 focus-visible:outline-primary"
+                  aria-label="تصویر قبلی"
+                  @click.stop="stepImage(-1)">
+                  <v-icon icon="mdi-chevron-right" size="24" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="absolute top-1/2 end-2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#fff]/90 text-stone-800 shadow-resting cursor-pointer hover:bg-[#fff] focus-visible:outline-2 focus-visible:outline-primary"
+                  aria-label="تصویر بعدی"
+                  @click.stop="stepImage(1)">
+                  <v-icon icon="mdi-chevron-left" size="24" aria-hidden="true" />
+                </button>
+                <span class="pointer-events-none absolute bottom-3 end-3 rounded-full bg-stone-900/70 px-2.5 py-1 text-xs font-bold text-[#fff]">
+                  {{ formatNumber(selectedImageIndex + 1) }} / {{ formatNumber(galleryImages.length) }}
+                </span>
+              </template>
             </div>
 
-            <div v-if="thumbnailImages.length > 1" class="mt-4 flex flex-wrap gap-3 justify-center">
-              <div
-                v-for="(imgUrl, index) in thumbnailImages"
-                :key="index"
-                class="relative w-16 h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden cursor-pointer transition-all duration-300 border-2"
-                :class="
-                  selectedImageIndex === index
-                    ? 'border-primary ring-2 ring-primary/20 scale-110 shadow-lg'
-                    : 'border-transparent opacity-70 hover:opacity-100 hover:border-gray-300'
-                "
+            <!-- Thumbnails -->
+            <div v-if="hasMultipleImages" class="mt-3 flex flex-wrap justify-center gap-2" role="list" aria-label="تصاویر کوچک محصول">
+              <button
+                v-for="(imgUrl, index) in galleryImages"
+                :key="`${index}-${imgUrl}`"
+                type="button"
+                class="relative h-16 w-16 overflow-hidden rounded-input border-[2px] bg-stone-100 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+                :class="selectedImageIndex === index ? 'border-primary shadow-resting' : 'border-brand-200 opacity-75 hover:opacity-100'"
+                :aria-label="`نمایش تصویر ${formatNumber(index + 1)}`"
+                :aria-current="selectedImageIndex === index ? 'true' : undefined"
                 @click="selectImage(index)">
-                <v-img :src="imgUrl" cover class="w-full h-full"></v-img>
-              </div>
+                <img :src="imgUrl" :alt="`${product.title} — نمای ${formatNumber(index + 1)}`" class="h-full w-full object-cover" @error="handleImageError(index)" />
+              </button>
             </div>
           </div>
         </div>
-        <!-- product details-->
-        <div class="col-span-12 md:col-span-7 lg:col-span-5 min-w-0 flex flex-col">
-          <!-- name & type -->
-          <div class="pb-4">
-            <div class="flex items-center gap-3 mb-3">
-              <span v-if="productType" class="bg-blue-50 text-blue-700 text-xs font-semibold px-3 py-1 rounded-full"> دسته بندی: {{ productType.typename }} </span>
-              <span class="bg-gray-100 text-gray-500 text-xs px-2 py-1 rounded"> شناسه: {{ product.product_code }} </span>
+
+        <!-- Product Info & Options Column -->
+        <div class="min-w-0 md:col-span-6 lg:col-span-5 flex flex-col gap-6">
+          <div>
+            <div class="mb-3 flex flex-wrap items-center gap-2">
+              <span v-if="productType" class="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-800">
+                دسته: {{ productType.typename }}
+              </span>
+              <span v-if="product.product_code" class="rounded-control bg-stone-100 px-2.5 py-1 text-xs text-stone-600">
+                کد کالا: {{ product.product_code }}
+              </span>
             </div>
 
-            <h1 class="text-xl font-semibold text-gray-900 leading-tight mb-6 tracking-tight">
+            <!-- Single H1 on the entire page -->
+            <h1 class="page-title font-black leading-heading text-stone-900 wrap-anywhere">
               {{ product.title }}
             </h1>
           </div>
-          <!-- variable attributes -->
-          <div v-if="categorizedAttributes.variable.length > 0" class="!space-y-6 mb-8">
-            <div v-for="attribute in categorizedAttributes.variable" :key="attribute.id">
-              <h3 class="text-sm font-semibold text-gray-400 mb-3 uppercase tracking-wider">{{ attribute.name }}</h3>
-              <div class="flex flex-wrap gap-3 border-b-2 pb-2 border-gray-400 border-dashed">
+
+          <!-- Variable Attribute Selectors -->
+          <section v-if="categorized.variable.length > 0" ref="variantSectionRef" aria-label="انتخاب مشخصات متغیر" class="flex flex-col gap-5">
+            <div v-for="attribute in categorized.variable" :key="attribute.name">
+              <div class="mb-2 flex items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-stone-800">
+                  {{ attribute.name }}:
+                  <span class="font-normal text-primary">{{ selectedOptions[attribute.name] || "انتخاب نشده" }}</span>
+                </h2>
+              </div>
+
+              <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="`انتخاب ${attribute.name}`">
                 <button
-                  v-for="val in Array.from(uniqueAttributeValues[attribute.name] || [])"
-                  :key="val"
-                  @click="
-                    selectedOptions[attribute.name] = val;
-                    handleOptionChange();
-                  "
-                  class="min-w-[3.5rem] px-4 py-1 !text-neutral-500 border border-solid border-neutral-800 hover:scale-105 rounded-lg transition-all duration-200 flex items-center justify-center"
-                  :class="selectedOptions[attribute.name] === val ? 'mybg !text-white shadow-sm' : 'border-gray-100 text-white hover:border-gray-300'">
-                  {{ val }}
+                  v-for="opt in optionStatesByAttr[attribute.name]"
+                  :key="opt.value"
+                  type="button"
+                  role="radio"
+                  :aria-checked="opt.status === 'selected'"
+                  :aria-label="getOptionAriaLabel(attribute.name, opt.value, opt.status, opt.inStockCount)"
+                  class="flex min-h-11 min-w-14 flex-col items-center justify-center rounded-control border-[1px] px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+                  :class="getOptionClasses(opt.status, opt.inStockCount)"
+                  @click="selectOption(attribute.name, opt.value)">
+                  <span>{{ opt.value }}</span>
+                  <span v-if="optionStatusLabel(opt.status, opt.inStockCount)" class="text-xs font-normal leading-4 opacity-90">
+                    {{ optionStatusLabel(opt.status, opt.inStockCount) }}
+                  </span>
                 </button>
               </div>
             </div>
-          </div>
-          <!-- attributes -->
-          <div v-if="categorizedAttributes.fixed.length > 0" class="mb-8">
-            <h3 class="font-semibold text-black mb-3 uppercase tracking-wider">مشخصات</h3>
-            <div class="flex flex-col gap-3">
-              <div
-                v-for="attribute in categorizedAttributes.fixed"
-                :key="attribute.name"
-                class="border-b-2 py-1 border-dashed border-gray-400 grid grid-cols-12 items-center justify-center">
-                <p class="text-gray-500 mb-1 col-span-4">{{ attribute.name }}:</p>
-                <p class="text-sm font-bold text-gray-800 col-span-8">{{ attribute.value }}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- CTA -->
-        <div class="col-span-12 lg:col-span-3 min-w-0 lg:sticky lg:top-[calc(var(--header-height)+1rem)] z-20 self-start" data-testid="buy-box">
-          <div class="bg-gray-100 border border-gray-100 rounded-3xl !p-6 shadow-sm">
-            <!-- Status Area (Fixed height to prevent layout shift) -->
-            <div class="min-h-[28px] mb-4 flex flex-col justify-center">
-              <div
-                v-if="!addedToCart && selectedVariant && selectedVariant.stock_quantity < 10 && selectedVariant.stock_quantity > 0"
-                class="text-[10px] font-bold text-orange-600 flex items-center gap-1 animate-pulse">
-                <v-icon size="14" color="orange">mdi-fire</v-icon>
-                فقط {{ formatNumber(selectedVariant.stock_quantity) }} عدد در انبار باقیست
-              </div>
-              <div v-if="existingCartItemForSelectedVariant && existingCartItemForSelectedVariant.quantity > 0" class="text-[10px] font-bold text-blue-600 flex items-center gap-1">
-                <v-icon size="14" color="primary">mdi-cart-check</v-icon>
-                {{ formatNumber(existingCartItemForSelectedVariant.quantity) }} عدد در سبد خرید شماست
-              </div>
-            </div>
 
-            <!-- price Section -->
-            <div class="flex items-end justify-between mb-6">
-              <!-- <span class="text-gray-400 text-xs font-medium">قیمت نهایی</span> -->
-              <div class="flex w-full justify-end items-baseline gap-1">
-                <template v-if="currentPrice !== null">
-                  <div class="flex flex-col items-end gap-1 w-full">
-                    <!-- Badges -->
-                    <div v-if="hasDiscountOnSelected" class="flex items-center gap-2">
-                      <span class="px-2 py-1 rounded-full text-[10px] font-black bg-red-600 text-white"> ٪{{ formatNumber(selectedDiscountPercent) }} تخفیف </span>
-                      <span v-if="showDiscountFire" class="px-2 py-1 rounded-full text-[10px] font-black bg-black text-white"> 🔥 ویژه </span>
-                    </div>
-
-                    <!-- Prices -->
-                    <div class="flex items-baseline gap-2 justify-end w-full">
-                      <span class="text-2xl font-black text-gray-900 tracking-tighter">{{ formatNumber(currentPrice) }}</span>
-                      <span class="text-[10px] font-bold text-gray-500">تومان</span>
-                    </div>
-
-                    <div v-if="hasDiscountOnSelected && selectedOldPrice" class="text-[11px] font-bold text-gray-400 line-through">{{ formatNumber(selectedOldPrice) }} تومان</div>
-                  </div>
-                </template>
-
-                <span v-else-if="isInvalidCombination" class="text-red-500 text-lg font-bold">ناموجود</span>
-                <span v-else class="text-gray-200 text-xl tracking-widest">---</span>
-              </div>
-            </div>
-
-            <!-- Action Row -->
-            <div v-if="!isInvalidCombination" class="flex flex-col gap-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <!-- Minimal Quantity Selector -->
-                <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100">
-                  <v-btn icon variant="text" size="32" @click="decrement" :disabled="quantity <= 1">
-                    <v-icon size="18">mdi-minus</v-icon>
-                  </v-btn>
-                  <span class="w-8 text-center font-bold text-sm text-gray-700">{{ formatNumber(quantity) }}</span>
-                  <v-btn
-                    icon
-                    variant="text"
-                    size="32"
-                    color="primary"
-                    @click="increment"
-                    :disabled="!selectedVariant || (selectedVariant && quantity >= selectedVariant.stock_quantity)">
-                    <v-icon size="18">mdi-plus</v-icon>
-                  </v-btn>
-                </div>
-
-                <!-- Main CTA Button -->
-                <v-btn
-                  color="primary"
-                  height="44"
-                  class="flex-1 min-w-44 !rounded-xl !text-xs !font-bold elevation-0 transition-all"
-                  :class="{ '!bg-green-600 !text-white': addedToCart }"
-                  :disabled="isPrimaryCtaDisabled"
-                  @click="handleAddToCart">
-                  <v-icon start size="18" class="me-1">{{ primaryCtaIcon }}</v-icon>
-                  {{ primaryCtaLabel }}
+            <!-- Unavailable / impossible combination recovery -->
+            <div
+              v-if="isInvalidCombination"
+              role="status"
+              aria-live="polite"
+              class="flex flex-col gap-3 rounded-card border-[1px] border-warning/40 bg-warning/5 p-4 text-xs leading-body text-stone-800">
+              <p class="font-bold text-warning">این ترکیب از مشخصات موجود نیست.</p>
+              <p>می‌توانید گزینهٔ دیگری را تغییر دهید یا مستقیم نزدیک‌ترین نسخهٔ موجود را انتخاب کنید.</p>
+              <div v-if="recoveryVariant">
+                <v-btn color="primary" variant="outlined" height="44" @click="applyRecoveryVariant">
+                  انتخاب نزدیک‌ترین گزینهٔ موجود
                 </v-btn>
               </div>
-              <NuxtLink to="/returns" class="mt-4 !p-4 border border-dashed border-gray-200 rounded-xl flex items-center gap-3 hover:border-primary">
-                <v-icon size="20" color="primary">mdi-history</v-icon>
-                <span class="text-xs text-gray-600">۷ روز کاری مهلت انصراف از خرید</span>
-              </NuxtLink>
+            </div>
+          </section>
+
+          <!-- Fixed Specifications -->
+          <section v-if="categorized.fixed.length > 0" id="specifications" style="scroll-margin-top: calc(var(--header-height) + 1rem)" aria-labelledby="specs-heading">
+            <h2 id="specs-heading" class="mb-3 text-base font-bold text-stone-800">مشخصات</h2>
+            <dl class="divide-y divide-brand-200/70 rounded-card border-[1px] border-brand-200 bg-[#fff] px-4">
+              <div v-for="attr in categorized.fixed" :key="attr.name" class="grid grid-cols-12 gap-2 py-3 text-sm">
+                <dt class="col-span-5 text-stone-500">{{ attr.name }}</dt>
+                <dd class="col-span-7 font-bold text-stone-800 wrap-anywhere">{{ attr.value }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <!-- Section quick jump links -->
+          <nav aria-label="بخش‌های صفحه محصول" class="flex flex-wrap gap-2 border-t border-brand-200/70 pt-4">
+            <a
+              href="#description"
+              class="inline-flex min-h-11 items-center rounded-control border-[1px] border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-800 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary">
+              توضیحات
+            </a>
+            <a
+              v-if="categorized.fixed.length > 0"
+              href="#specifications"
+              class="inline-flex min-h-11 items-center rounded-control border-[1px] border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-800 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary">
+              مشخصات
+            </a>
+            <a
+              href="#comments"
+              class="inline-flex min-h-11 items-center rounded-control border-[1px] border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-800 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary">
+              نظرات کاربران
+              <span v-if="productComments.length" class="ms-1 text-stone-500">({{ formatNumber(productComments.length) }})</span>
+            </a>
+          </nav>
+        </div>
+
+        <!-- Single Purchase Panel Column -->
+        <aside
+          ref="buyBoxRef"
+          data-testid="buy-box"
+          aria-label="پنل خرید محصول"
+          class="min-w-0 md:col-span-12 lg:col-span-3 lg:sticky lg:top-[calc(var(--header-height)+1rem)] lg:max-h-[calc(100dvh-var(--header-height)-2rem)] lg:overflow-y-auto self-start">
+          <div class="flex flex-col gap-4 rounded-panel border-[1px] border-brand-200 bg-brand-50 p-5 shadow-resting">
+            <!-- Status hints -->
+            <div v-if="(selectedVariant && selectedStock > 0 && selectedStock < 10) || existingCartItem" class="flex flex-col gap-1.5">
+              <p
+                v-if="!addedToCart && selectedVariant && selectedStock > 0 && selectedStock < 10"
+                class="flex items-center gap-1.5 text-xs font-bold text-warning">
+                <v-icon icon="mdi-fire" size="18" aria-hidden="true" />
+                تنها {{ formatNumber(selectedStock) }} عدد در انبار باقی مانده
+              </p>
+              <p v-if="existingCartItem && existingCartItem.quantity > 0" class="flex items-center gap-1.5 text-xs font-bold text-info">
+                <v-icon icon="mdi-cart-check" size="18" aria-hidden="true" />
+                {{ formatNumber(existingCartItem.quantity) }} عدد در سبد خرید شماست
+              </p>
             </div>
 
-            <p v-if="!addedToCart && selectedVariant && selectedVariant.stock_quantity === 0" class="text-red-500 font-bold text-center mt-4 bg-red-50 py-2 rounded-xl text-[10px]">
-              موجودی این کالا به اتمام رسیده است
-            </p>
+            <!-- Price display -->
+            <div class="flex items-end justify-end">
+              <UiPriceTag
+                v-if="hasVariants && !isInvalidCombination && !isIncompleteSelection && currentPrice !== null"
+                :price="currentPrice"
+                :original-price="selectedOriginalPrice"
+                :percent="selectedDiscountPercent"
+                :out-of-stock="isOutOfStock"
+                size="lg" />
+              <p v-else-if="isInvalidCombination" class="text-base font-bold text-error">ترکیب ناموجود</p>
+              <p v-else-if="isIncompleteSelection" class="text-sm font-bold text-stone-600">برای دیدن قیمت، گزینه‌ها را انتخاب کنید</p>
+              <UiPriceTag v-else :price="0" out-of-stock size="lg" />
+            </div>
+
+            <!-- Out-of-stock notice + recovery -->
+            <div
+              v-if="hasVariants && isOutOfStock && !isInvalidCombination && !isIncompleteSelection"
+              class="flex flex-col gap-2 rounded-card border-[1px] border-error/25 bg-error/5 p-3 text-center text-xs font-bold text-error">
+              <p>موجودی این نسخه به اتمام رسیده است.</p>
+              <v-btn v-if="recoveryVariant" color="primary" variant="outlined" height="44" @click="applyRecoveryVariant">
+                انتخاب نسخهٔ موجود
+              </v-btn>
+            </div>
+
+            <!-- Quantity & Primary CTA -->
+            <div class="flex flex-col gap-3">
+              <div v-if="hasVariants && !isInvalidCombination && !isIncompleteSelection && !isOutOfStock" class="flex items-center justify-between gap-3">
+                <span class="text-xs font-bold text-stone-700">تعداد</span>
+                <UiQuantityStepper
+                  :model-value="quantity"
+                  :min="1"
+                  :max="selectedStock || 1"
+                  :disabled="addingToCart || isOutOfStock"
+                  label="انتخاب تعداد محصول"
+                  @update:model-value="updateQuantity" />
+              </div>
+
+              <v-btn
+                color="primary"
+                variant="flat"
+                height="48"
+                block
+                class="font-bold"
+                :loading="addingToCart"
+                :disabled="isPrimaryCtaDisabled"
+                @click="handleAddToCart">
+                <v-icon start size="20" aria-hidden="true">{{ primaryCtaIcon }}</v-icon>
+                {{ primaryCtaLabel }}
+              </v-btn>
+            </div>
+
+            <!-- Return policy & online ordering notice -->
+            <div class="flex flex-col gap-2 border-t border-brand-200 pt-3">
+              <NuxtLink
+                to="/returns"
+                class="flex min-h-11 items-center gap-2 rounded-input border-[1px] border-dashed border-brand-300 bg-[#fff] px-3 py-2 text-xs font-bold text-stone-700 hover:border-primary focus-visible:outline-2 focus-visible:outline-primary">
+                <v-icon icon="mdi-history" size="20" color="primary" aria-hidden="true" />
+                ۷ روز کاری مهلت انصراف از خرید
+              </NuxtLink>
+              <p class="text-xs leading-body text-stone-600">
+                ثبت سفارش آنلاین و پرداخت در حال حاضر غیرفعال است؛ برای هماهنگی خرید از طریق صفحهٔ تماس با ما اقدام کنید.
+              </p>
+            </div>
           </div>
-        </div>
+        </aside>
       </div>
-      <!-- similar products -->
+
+      <!-- Similar Products -->
       <SimilarProducts v-if="product" :product="product" />
 
-      <!-- description & comments -->
-      <div class="grid grid-cols-12 lg:gap-x-10 relative">
-        <div class="col-span-12 lg:col-span-9 min-w-0 flex flex-col">
-          <!-- description -->
-          <div class="mt-4">
-            <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <v-icon color="primary">mdi-text-box-outline</v-icon>
-              توضیحات محصول
-            </h2>
-            <div class="prose prose-sm md:prose-base max-w-none text-gray-600 leading-loose text-justify bg-white rounded-2xl">
-              {{ product.description || "توضیحاتی برای این محصول ارائه نشده است." }}
-            </div>
-          </div>
-          <section id="comments" style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-8 lg:px-4 pb-12">
-            <div class="rounded-2xl">
-              <!-- هدر -->
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
-                  <v-icon color="primary">mdi-message-text-outline</v-icon>
-                  <h2 class="text-xl font-bold text-gray-900">نظرات کاربران</h2>
-                </div>
-                <span v-if="productComments.length" class="text-xs text-gray-500"> {{ formatNumber(productComments.length) }} نظر ثبت‌شده </span>
-              </div>
-
-              <!-- فرم ثبت نظر -->
-              <div class="rounded-xl bg-gray-50/60">
-                <div v-if="authStore.isLoggedIn">
-                  <div v-if="replyingTo" class="flex items-center justify-between text-xs bg-blue-50 text-blue-800 px-3 py-2 rounded-lg mb-2">
-                    <span>
-                      در حال پاسخ به نظر
-                      {{ replyingTo.user_full_name || "کاربر" }}
-                    </span>
-                    <button class="underline" @click="replyingTo = null">لغو پاسخ</button>
-                  </div>
-
-                  <v-textarea
-                    v-model="newCommentText"
-                    variant="outlined"
-                    rows="3"
-                    auto-grow
-                    class="mt-4"
-                    rounded="lg"
-                    bg-color="white"
-                    label="نظر یا پرسش خود را بنویسید..."
-                    :counter="500"
-                    maxlength="500" />
-
-                  <div class="flex justify-between items-center gap-2">
-                    <span class="text-[11px] text-gray-500"> نظر شما بعد از بررسی توسط ادمین نمایش داده خواهد شد. </span>
-                    <v-btn
-                      color="primary"
-                      size="small"
-                      class="!rounded-lg"
-                      :disabled="!newCommentText.trim() || submittingComment"
-                      :loading="submittingComment"
-                      @click="submitComment">
-                      ثبت نظر
-                    </v-btn>
-                  </div>
-                </div>
-
-                <div v-else class="flex flex-col sm:flex-row items-center justify-between gap-3">
-                  <p class="text-sm text-gray-600">برای ثبت نظر یا پرسش، ابتدا وارد حساب کاربری خود شوید.</p>
-                  <v-btn color="primary" size="small" class="!rounded-lg" @click="loginDialog = true"> ورود / ثبت‌نام </v-btn>
-                </div>
-              </div>
-
-              <!-- لیست نظرات -->
-              <div v-if="productComments.length === 0" class="text-center text-gray-500 text-sm py-6">
-                <p>هنوز نظری برای این محصول ثبت نشده است.</p>
-                <p class="mt-1 text-xs">اولین نفری باشید که تجربه‌تان را به اشتراک می‌گذارید 🌟</p>
-              </div>
-
-              <div v-else class="divide-y divide-gray-100">
-                <!-- کامنت‌های والد -->
-                <div v-for="comment in topLevelComments" :key="comment.id" class="py-5">
-                  <div class="rounded-2xl bg-white px-4 py-4 shadow-sm border border-gray-100">
-                    <!-- هدر -->
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                      <div class="flex items-center gap-2">
-                        <div class="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center">
-                          <v-icon size="26" color="primary">mdi-account</v-icon>
-                        </div>
-
-                        <div class="flex flex-col">
-                          <span class="text-sm font-semibold text-gray-800">
-                            {{ comment.user_full_name || "کاربر MazinShop" }}
-                            <span v-if="authStore.user && authStore.user.id === comment.user_id" class="text-[11px] text-blue-500 ms-1"> (شما) </span>
-                          </span>
-                        </div>
-                      </div>
-
-                      <div class="flex items-center gap-2 text-[11px] text-gray-500">
-                        <span class="text-gray-400 !text-sm">
-                          {{ formatDate(comment.created_at) }}
-                        </span>
-                        <v-btn v-if="canDeleteComment(comment)" icon variant="text" size="x-small" color="red" @click="deleteComment(comment)">
-                          <v-icon size="18">mdi-delete</v-icon>
-                          <v-tooltip class="!text-xs" activator="parent" location="bottom"><p class="text-xs">حذف نظر</p></v-tooltip>
-                        </v-btn>
-                      </div>
-                    </div>
-
-                    <!-- متن -->
-                    <p class="text-sm text-gray-800 leading-relaxed whitespace-pre-line">
-                      {{ comment.content }}
-                    </p>
-
-                    <!-- اکشن‌ها -->
-                    <div class="mt-3 flex items-center gap-3 text-xs">
-                      <button class="flex items-center gap-1" @click="toggleLike(comment)">
-                        <v-icon size="18" :color="comment.my_vote === 1 ? 'primary' : undefined">
-                          {{ comment.my_vote === 1 ? "mdi-thumb-up" : "mdi-thumb-up-outline" }}
-                        </v-icon>
-                        <span>{{ formatNumber(comment.like_count) }}</span>
-                      </button>
-
-                      <button class="flex items-center gap-1" @click="toggleDislike(comment)">
-                        <v-icon size="18" :color="comment.my_vote === -1 ? 'red' : undefined">
-                          {{ comment.my_vote === -1 ? "mdi-thumb-down" : "mdi-thumb-down-outline" }}
-                        </v-icon>
-                        <span>{{ formatNumber(comment.dislike_count) }}</span>
-                      </button>
-
-                      <button class="flex items-center gap-1 hover:text-primary" @click="startReply(comment)">
-                        <v-icon size="18">mdi-reply</v-icon>
-                        <span>پاسخ</span>
-                      </button>
-                    </div>
-
-                    <!-- ریپلای‌ها -->
-                    <div v-if="getReplies(comment.id).length" class="mt-4 ms-4 ps-4 border-s-2 border-gray-100">
-                      <div v-for="reply in getReplies(comment.id)" :key="reply.id" class="rounded-xl bg-gray-50 px-4 py-3 border border-gray-100">
-                        <div class="flex items-center justify-between gap-2 mb-1">
-                          <div class="flex items-center gap-2">
-                            <div class="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center">
-                              <v-icon size="26" :color="isAdmin ? 'yellow-darken-3' : 'primary'">{{ isAdmin ? "mdi-crown" : "mdi-account" }}</v-icon>
-                            </div>
-
-                            <span class="text-xs font-semibold text-gray-800">
-                              {{ isAdmin ? "پاسخ ادمین" : reply.user_full_name || "کاربر MazinShop" }}
-                            </span>
-                          </div>
-                          <div class="flex items-center gap-2">
-                            <span class="text-gray-400 !text-sm">
-                              {{ formatDate(reply.created_at) }}
-                            </span>
-                            <v-btn v-if="canDeleteComment(reply)" icon variant="text" size="x-small" color="red" @click="deleteComment(reply)">
-                              <v-icon size="18">mdi-delete</v-icon>
-                              <v-tooltip class="!text-xs" activator="parent" location="bottom"><p class="text-xs">حذف نظر</p></v-tooltip>
-                            </v-btn>
-                          </div>
-                        </div>
-                        <p class="text-xs text-gray-800 whitespace-pre-line">
-                          {{ reply.content }}
-                        </p>
-                        <!-- اکشن‌های ریپلای: فقط لایک/دیس‌لایک -->
-                        <div class="mt-2 flex items-center gap-3 text-xs">
-                          <button class="flex items-center gap-1" @click="toggleLike(reply)">
-                            <v-icon size="18" :color="reply.my_vote === 1 ? 'primary' : undefined">
-                              {{ reply.my_vote === 1 ? "mdi-thumb-up" : "mdi-thumb-up-outline" }}
-                            </v-icon>
-                            <span>{{ formatNumber(reply.like_count) }}</span>
-                          </button>
-
-                          <button class="flex items-center gap-1" @click="toggleDislike(reply)">
-                            <v-icon size="18" :color="reply.my_vote === -1 ? 'red' : undefined">
-                              {{ reply.my_vote === -1 ? "mdi-thumb-down" : "mdi-thumb-down-outline" }}
-                            </v-icon>
-                            <span>{{ formatNumber(reply.dislike_count) }}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- دیالوگ لاگین -->
-            <v-dialog v-model="loginDialog" max-width="420">
-              <v-card>
-                <v-card-title>ورود به حساب کاربری</v-card-title>
-                <v-card-text class="text-gray-600"> برای ثبت نظر و استفاده از امکانات کامل، لطفاً ابتدا وارد حساب کاربری خود شوید. </v-card-text>
-                <v-card-actions class="justify-end gap-2">
-                  <v-btn variant="text" size="small" @click="loginDialog = false">بستن</v-btn>
-                  <v-btn color="primary" size="small" @click="handleLoginRedirect"> رفتن به صفحه ورود </v-btn>
-                </v-card-actions>
-              </v-card>
-            </v-dialog>
-          </section>
+      <!-- Description -->
+      <section id="description" style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-10 border-t border-brand-200/70 pt-8" aria-labelledby="desc-heading">
+        <h2 id="desc-heading" class="section-title mb-4 flex items-center gap-2 text-stone-800">
+          <v-icon icon="mdi-text-box-outline" color="primary" size="24" aria-hidden="true" />
+          توضیحات محصول
+        </h2>
+        <div class="rounded-card border-[1px] border-brand-200 bg-[#fff] p-5 text-sm leading-body text-stone-700 whitespace-pre-line">
+          {{ product.description || "توضیحاتی برای این محصول ارائه نشده است." }}
         </div>
-        <!-- CTA -->
-        <div class="hidden lg:block col-span-3 mt-10 sticky top-[calc(var(--header-height)+1rem)] z-20 self-start">
-          <div class="bg-gray-100 border border-gray-100 rounded-3xl !p-6 shadow-sm">
-            <h1 class="text-xl font-semibold text-gray-900 leading-tight mb-6 tracking-tight">
-              {{ product.title }}
-            </h1>
-            <!-- price Section -->
-            <div class="flex items-end justify-between mb-6">
-              <!-- <span class="text-gray-400 text-xs font-medium">قیمت نهایی</span> -->
-              <div class="flex w-full justify-end items-baseline gap-1">
-                <template v-if="currentPrice !== null">
-                  <div class="flex flex-col items-end gap-1 w-full">
-                    <!-- Badges -->
-                    <div v-if="hasDiscountOnSelected" class="flex items-center gap-2">
-                      <span class="px-2 py-1 rounded-full text-[10px] font-black bg-red-600 text-white"> ٪{{ formatNumber(selectedDiscountPercent) }} تخفیف </span>
-                      <span v-if="showDiscountFire" class="px-2 py-1 rounded-full text-[10px] font-black bg-black text-white"> 🔥 ویژه </span>
-                    </div>
+      </section>
 
-                    <!-- Prices -->
-                    <div class="flex items-baseline gap-2 justify-end w-full">
-                      <span class="text-2xl font-black text-gray-900 tracking-tighter">{{ formatNumber(currentPrice) }}</span>
-                      <span class="text-[10px] font-bold text-gray-500">تومان</span>
-                    </div>
+      <!-- Comments -->
+      <section id="comments" style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-10 border-t border-brand-200/70 pt-8" aria-labelledby="comments-heading">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="comments-heading" class="section-title flex items-center gap-2 text-stone-800">
+            <v-icon icon="mdi-message-text-outline" color="primary" size="24" aria-hidden="true" />
+            نظرات کاربران
+          </h2>
+          <span v-if="!commentsLoading && !commentsError && productComments.length" class="text-xs text-stone-600">
+            {{ formatNumber(productComments.length) }} نظر ثبت‌شده
+          </span>
+        </div>
 
-                    <div v-if="hasDiscountOnSelected && selectedOldPrice" class="text-[11px] font-bold text-gray-400 line-through">{{ formatNumber(selectedOldPrice) }} تومان</div>
-                  </div>
-                </template>
-
-                <span v-else-if="isInvalidCombination" class="text-red-500 text-lg font-bold">ناموجود</span>
-                <span v-else class="text-gray-200 text-xl tracking-widest">---</span>
-              </div>
+        <!-- Comment form -->
+        <div id="comment-form" class="mb-6 rounded-card border-[1px] border-brand-200 bg-brand-50 p-4 sm:p-5">
+          <div v-if="authStore.isLoggedIn">
+            <div v-if="replyingTo" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-input bg-info/10 px-3 py-2 text-xs text-info">
+              <span>در حال پاسخ به نظر {{ getCommentAuthorLabel(replyingTo) }}</span>
+              <button type="button" class="min-h-11 px-2 font-bold underline cursor-pointer focus-visible:outline-2 focus-visible:outline-primary" @click="replyingTo = null">
+                لغو پاسخ
+              </button>
             </div>
 
-            <!-- Action Row -->
-            <div v-if="!isInvalidCombination" class="flex flex-col gap-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <!-- Minimal Quantity Selector -->
-                <div class="flex items-center bg-gray-50 rounded-xl border border-gray-100">
-                  <v-btn icon variant="text" size="32" @click="decrement" :disabled="quantity <= 1">
-                    <v-icon size="18">mdi-minus</v-icon>
-                  </v-btn>
-                  <span class="w-8 text-center font-bold text-sm text-gray-700">{{ formatNumber(quantity) }}</span>
-                  <v-btn
-                    icon
-                    variant="text"
-                    size="32"
-                    color="primary"
-                    @click="increment"
-                    :disabled="!selectedVariant || (selectedVariant && quantity >= selectedVariant.stock_quantity)">
-                    <v-icon size="18">mdi-plus</v-icon>
-                  </v-btn>
-                </div>
+            <v-textarea
+              v-model="newCommentText"
+              variant="outlined"
+              rows="3"
+              auto-grow
+              bg-color="surface"
+              label="نظر یا پرسش خود را بنویسید..."
+              :counter="500"
+              maxlength="500"
+              hide-details="auto" />
 
-                <!-- Main CTA Button -->
-                <v-btn
-                  color="primary"
-                  height="44"
-                  class="flex-1 min-w-44 !rounded-xl !text-xs !font-bold elevation-0 transition-all"
-                  :class="{ '!bg-green-600 !text-white': addedToCart }"
-                  :disabled="isPrimaryCtaDisabled"
-                  @click="handleAddToCart">
-                  <v-icon start size="18" class="me-1">{{ primaryCtaIcon }}</v-icon>
-                  {{ primaryCtaLabel }}
-                </v-btn>
-              </div>
-              <!-- Status Area (Fixed height to prevent layout shift) -->
-              <div class="min-h-[28px] mb-4 flex flex-col justify-center">
-                <div
-                  v-if="!addedToCart && selectedVariant && selectedVariant.stock_quantity < 10 && selectedVariant.stock_quantity > 0"
-                  class="text-[10px] font-bold text-orange-600 flex items-center gap-1 animate-pulse">
-                  <v-icon size="14" color="orange">mdi-fire</v-icon>
-                  فقط {{ formatNumber(selectedVariant.stock_quantity) }} عدد در انبار باقیست
-                </div>
-                <div
-                  v-if="existingCartItemForSelectedVariant && existingCartItemForSelectedVariant.quantity > 0"
-                  class="text-[10px] font-bold text-blue-600 flex items-center gap-1">
-                  <v-icon size="14" color="primary">mdi-cart-check</v-icon>
-                  {{ formatNumber(existingCartItemForSelectedVariant.quantity) }} عدد در سبد خرید شماست
-                </div>
-              </div>
-              <NuxtLink to="/returns" class="!p-4 border border-dashed border-gray-200 rounded-xl flex items-center gap-3 hover:border-primary">
-                <v-icon size="20" color="primary">mdi-history</v-icon>
-                <span class="text-xs text-gray-600">۷ روز کاری مهلت انصراف از خرید</span>
-              </NuxtLink>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <span class="text-xs text-stone-600">نظر شما بعد از بررسی و تأیید نمایش داده خواهد شد.</span>
+              <v-btn
+                color="primary"
+                variant="flat"
+                height="44"
+                :disabled="!newCommentText.trim() || submittingComment"
+                :loading="submittingComment"
+                @click="submitComment">
+                ثبت نظر
+              </v-btn>
             </div>
-
-            <p v-if="!addedToCart && selectedVariant && selectedVariant.stock_quantity === 0" class="text-red-500 font-bold text-center mt-4 bg-red-50 py-2 rounded-xl text-[10px]">
-              موجودی این کالا به اتمام رسیده است
-            </p>
           </div>
+
+          <div v-else class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <p class="text-sm text-stone-700">برای ثبت نظر یا پرسش، ابتدا وارد حساب کاربری خود شوید.</p>
+            <v-btn color="primary" variant="flat" height="44" @click="loginDialog = true">
+              ورود / ثبت‌نام
+            </v-btn>
+          </div>
+        </div>
+
+        <!-- Comments Loading -->
+        <div v-if="commentsLoading" class="flex flex-col gap-3" aria-busy="true" aria-label="در حال بارگذاری نظرات">
+          <div v-for="n in 2" :key="n" class="h-24 animate-pulse rounded-card bg-stone-200 motion-reduce:animate-none"></div>
+        </div>
+
+        <!-- Comments Error -->
+        <UiEmptyState
+          v-else-if="commentsError"
+          icon="mdi-message-alert-outline"
+          title="خطا در دریافت نظرات"
+          :description="commentsError"
+          action-label="تلاش مجدد"
+          @action="retryComments" />
+
+        <!-- Comments Empty -->
+        <UiEmptyState
+          v-else-if="topLevelComments.length === 0"
+          icon="mdi-message-outline"
+          title="هنوز نظری ثبت نشده است"
+          description="اولین نفری باشید که دیدگاه خود را دربارهٔ این محصول می‌نویسید." />
+
+        <!-- Comments List -->
+        <div v-else class="flex flex-col gap-4">
+          <article v-for="comment in topLevelComments" :key="comment.id" class="rounded-card border-[1px] border-brand-200 bg-[#fff] p-4 shadow-resting">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 text-primary">
+                  <v-icon icon="mdi-account" size="24" aria-hidden="true" />
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-sm font-bold text-stone-800">{{ getCommentAuthorLabel(comment) }}</span>
+                  <span v-if="authStore.user && authStore.user.id === comment.user_id" class="text-xs font-bold text-info">(شما)</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <time class="text-xs text-stone-500" :datetime="comment.created_at">{{ formatPersianDate(comment.created_at) }}</time>
+                <button
+                  v-if="canDeleteComment(comment)"
+                  type="button"
+                  class="flex h-11 w-11 items-center justify-center rounded-control text-error cursor-pointer hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-primary"
+                  aria-label="حذف نظر"
+                  @click="requestDeleteComment(comment)">
+                  <v-icon icon="mdi-delete-outline" size="20" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <p class="text-sm leading-body text-stone-800 whitespace-pre-line">{{ comment.content }}</p>
+
+            <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                class="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-control px-2 text-stone-700 cursor-pointer hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-primary"
+                :aria-label="`پسندیدن نظر (${formatNumber(comment.like_count)})`"
+                :aria-pressed="comment.my_vote === 1"
+                @click="toggleLike(comment)">
+                <v-icon :icon="comment.my_vote === 1 ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="18" :color="comment.my_vote === 1 ? 'primary' : undefined" aria-hidden="true" />
+                <span>{{ formatNumber(comment.like_count) }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-control px-2 text-stone-700 cursor-pointer hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-primary"
+                :aria-label="`نپسندیدن نظر (${formatNumber(comment.dislike_count)})`"
+                :aria-pressed="comment.my_vote === -1"
+                @click="toggleDislike(comment)">
+                <v-icon :icon="comment.my_vote === -1 ? 'mdi-thumb-down' : 'mdi-thumb-down-outline'" size="18" :color="comment.my_vote === -1 ? 'error' : undefined" aria-hidden="true" />
+                <span>{{ formatNumber(comment.dislike_count) }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex min-h-11 items-center gap-1 rounded-control px-3 font-bold text-stone-700 cursor-pointer hover:bg-brand-50 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                @click="startReply(comment)">
+                <v-icon icon="mdi-reply" size="18" aria-hidden="true" />
+                پاسخ
+              </button>
+            </div>
+
+            <!-- Replies: neutral author identity independent of viewer role -->
+            <div v-if="getReplies(comment.id).length" class="mt-4 ms-3 flex flex-col gap-3 border-s-2 border-brand-200 ps-4">
+              <div v-for="reply in getReplies(comment.id)" :key="reply.id" class="rounded-input border-[1px] border-brand-200/80 bg-brand-50 p-3.5">
+                <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <div class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-primary">
+                      <v-icon icon="mdi-account" size="20" aria-hidden="true" />
+                    </div>
+                    <span class="text-xs font-bold text-stone-800">{{ getCommentAuthorLabel(reply) }}</span>
+                    <span v-if="authStore.user && authStore.user.id === reply.user_id" class="text-xs font-bold text-info">(شما)</span>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <time class="text-xs text-stone-500" :datetime="reply.created_at">{{ formatPersianDate(reply.created_at) }}</time>
+                    <button
+                      v-if="canDeleteComment(reply)"
+                      type="button"
+                      class="flex h-11 w-11 items-center justify-center rounded-control text-error cursor-pointer hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-primary"
+                      aria-label="حذف پاسخ"
+                      @click="requestDeleteComment(reply)">
+                      <v-icon icon="mdi-delete-outline" size="20" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <p class="text-xs leading-body text-stone-800 whitespace-pre-line">{{ reply.content }}</p>
+
+                <div class="mt-2 flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-control px-2 text-stone-700 cursor-pointer hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary"
+                    :aria-label="`پسندیدن پاسخ (${formatNumber(reply.like_count)})`"
+                    :aria-pressed="reply.my_vote === 1"
+                    @click="toggleLike(reply)">
+                    <v-icon :icon="reply.my_vote === 1 ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="18" :color="reply.my_vote === 1 ? 'primary' : undefined" aria-hidden="true" />
+                    <span>{{ formatNumber(reply.like_count) }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-control px-2 text-stone-700 cursor-pointer hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary"
+                    :aria-label="`نپسندیدن پاسخ (${formatNumber(reply.dislike_count)})`"
+                    :aria-pressed="reply.my_vote === -1"
+                    @click="toggleDislike(reply)">
+                    <v-icon :icon="reply.my_vote === -1 ? 'mdi-thumb-down' : 'mdi-thumb-down-outline'" size="18" :color="reply.my_vote === -1 ? 'error' : undefined" aria-hidden="true" />
+                    <span>{{ formatNumber(reply.dislike_count) }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Trust Badges -->
+      <div class="mt-10 border-t border-brand-200/70 pt-8">
+        <div class="flex flex-wrap justify-center gap-6">
+          <NuxtLink
+            v-for="item in trustLinks"
+            :key="item.label"
+            :to="item.to"
+            class="flex min-h-11 w-36 flex-col items-center gap-2 rounded-card p-3 text-center text-stone-700 hover:bg-brand-50 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+            <v-icon size="32" :icon="item.icon" class="text-brand-600" aria-hidden="true" />
+            <span class="text-xs font-bold leading-5">{{ item.label }}</span>
+          </NuxtLink>
         </div>
       </div>
 
-      <!-- Trust Badges -->
-      <div class="mt-12 border-t border-gray-100 pt-10 pb-6 px-4">
-        <div class="flex flex-wrap justify-center gap-8">
-          <NuxtLink v-for="item in trustLinks" :key="item.label" :to="item.to" class="w-36 flex flex-col items-center text-center gap-3 group">
-            <v-icon size="40" color="grey-darken-1" :icon="item.icon" class="group-hover:text-primary transition-colors" />
-            <span class="text-xs font-bold text-gray-700">{{ item.label }}</span>
-          </NuxtLink>
+      <!-- Mobile Sticky Purchase Bar -->
+      <div
+        v-if="loadState === 'ok' && product"
+        data-testid="mobile-buy-bar"
+        class="mobile-buy-bar fixed inset-x-0 bottom-0 z-(--z-bottom-bar) border-t border-brand-200 bg-[#fff]/95 px-4 pt-2.5 shadow-overlay backdrop-blur-sm md:hidden">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <UiPriceTag
+              v-if="hasVariants && !isInvalidCombination && !isIncompleteSelection && currentPrice !== null"
+              :price="currentPrice"
+              :original-price="selectedOriginalPrice"
+              :percent="selectedDiscountPercent"
+              :out-of-stock="isOutOfStock"
+              :show-percent="false"
+              size="sm" />
+            <span v-else-if="isInvalidCombination" class="text-xs font-bold text-error">ترکیب ناموجود</span>
+            <span v-else-if="isIncompleteSelection" class="text-xs font-bold text-stone-600">انتخاب گزینه‌ها</span>
+            <span v-else class="text-xs font-bold text-stone-500">ناموجود</span>
+          </div>
+
+          <v-btn
+            color="primary"
+            variant="flat"
+            height="44"
+            class="min-w-36 shrink-0 font-bold"
+            :loading="addingToCart"
+            :disabled="!addedToCart && hasVariants && isOutOfStock && !isInvalidCombination && !isIncompleteSelection"
+            @click="handleMobileBarAction">
+            {{ addedToCart ? "مشاهده سبد خرید" : isIncompleteSelection ? "انتخاب گزینه‌ها" : isInvalidCombination ? "تغییر گزینه" : isOutOfStock ? "موجود نیست" : "افزودن به سبد" }}
+          </v-btn>
         </div>
       </div>
     </div>
 
-    <!-- Fullscreen Gallery -->
-    <v-dialog v-model="galleryOpen" fullscreen transition="dialog-bottom-transition" class="z-[9999]">
-      <v-card class="!bg-black/80 h-full relative !rounded-none !px-5">
-        <v-btn icon variant="text" class="top-4 left-4 z-50 text-white !bg-black/100" @click="galleryOpen = false">
-          <v-icon size="32">mdi-close</v-icon>
-        </v-btn>
+    <!-- Guest Login Notice Dialog -->
+    <UiResponsiveDialog v-model="loginDialog" title="ورود به حساب کاربری" :max-width="420">
+      <p class="text-stone-700">برای ثبت نظر، پاسخ یا رأی به دیدگاه‌ها، لطفاً ابتدا وارد حساب کاربری خود شوید.</p>
+      <template #actions>
+        <v-btn variant="text" height="44" @click="loginDialog = false">بستن</v-btn>
+        <v-btn color="primary" variant="flat" height="44" @click="handleLoginRedirect">رفتن به صفحه ورود</v-btn>
+      </template>
+    </UiResponsiveDialog>
 
-        <div class="flex-1 flex items-center justify-center overflow-hidden">
-          <v-carousel v-model="selectedImageIndex" hide-delimiters :show-arrows="thumbnailImages.length > 1 ? 'hover' : false" height="100%" class="h-full w-full">
-            <v-carousel-item v-for="(imgUrl, index) in thumbnailImages" :key="index" :src="imgUrl" contain></v-carousel-item>
-          </v-carousel>
+    <!-- Delete Comment Confirmation Dialog -->
+    <UiConfirmDialog
+      v-model="deleteDialog"
+      title="حذف نظر"
+      message="آیا از حذف این نظر مطمئن هستید؟ این عمل قابل بازگشت نیست."
+      confirm-label="حذف نظر"
+      cancel-label="انصراف"
+      tone="danger"
+      :loading="deletingComment"
+      @confirm="confirmDeleteComment" />
+
+    <!-- Fullscreen Gallery Dialog -->
+    <v-dialog v-model="galleryOpen" fullscreen transition="dialog-transition" content-class="fullscreen-gallery-overlay" aria-label="گالری تمام‌صفحه تصاویر محصول">
+      <div
+        class="flex h-full flex-col bg-stone-950/95 text-[#fff]"
+        @touchstart.passive="onGalleryTouchStart"
+        @touchend.passive="onGalleryTouchEnd">
+        <div class="flex items-center justify-between px-4 py-3">
+          <span class="text-xs font-bold">{{ formatNumber(selectedImageIndex + 1) }} از {{ formatNumber(galleryImages.length) }}</span>
+          <button
+            ref="fullscreenCloseRef"
+            type="button"
+            class="flex h-11 w-11 items-center justify-center rounded-full bg-stone-800 text-[#fff] cursor-pointer hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-[#fff]"
+            aria-label="بستن گالری"
+            @click="closeFullscreenGallery">
+            <v-icon icon="mdi-close" size="26" aria-hidden="true" />
+          </button>
         </div>
 
-        <div v-if="thumbnailImages.length > 1" class="h-24 flex items-center justify-center gap-3 pb-6 px-4 overflow-x-auto">
-          <div
-            v-for="(imgUrl, index) in thumbnailImages"
-            :key="index"
-            class="w-16 h-16 rounded-lg overflow-hidden border-2 cursor-pointer transition-all shrink-0"
-            :class="selectedImageIndex === index ? 'border-primary opacity-100 scale-110' : 'border-gray-600 opacity-60 hover:opacity-100'"
-            @click="selectedImageIndex = index">
-            <v-img :src="imgUrl" cover class="w-full h-full"></v-img>
-          </div>
+        <div class="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-2">
+          <img
+            :src="activeImageUrl"
+            :alt="`${product?.title || 'محصول'} — تصویر ${formatNumber(selectedImageIndex + 1)}`"
+            class="max-h-full max-w-full object-contain"
+            @error="handleImageError(selectedImageIndex)" />
+
+          <template v-if="hasMultipleImages">
+            <button
+              type="button"
+              class="absolute top-1/2 start-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-stone-900/80 text-[#fff] cursor-pointer hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-[#fff]"
+              aria-label="تصویر قبلی"
+              @click="stepImage(-1)">
+              <v-icon icon="mdi-chevron-right" size="28" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="absolute top-1/2 end-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-stone-900/80 text-[#fff] cursor-pointer hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-[#fff]"
+              aria-label="تصویر بعدی"
+              @click="stepImage(1)">
+              <v-icon icon="mdi-chevron-left" size="28" aria-hidden="true" />
+            </button>
+          </template>
         </div>
-      </v-card>
+
+        <div v-if="hasMultipleImages" class="flex items-center justify-center gap-2 overflow-x-auto px-4 pb-5 pt-2">
+          <button
+            v-for="(imgUrl, index) in galleryImages"
+            :key="`fs-${index}-${imgUrl}`"
+            type="button"
+            class="h-14 w-14 shrink-0 overflow-hidden rounded-control border-[2px] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#fff]"
+            :class="selectedImageIndex === index ? 'border-brand-300 opacity-100' : 'border-stone-700 opacity-60 hover:opacity-100'"
+            :aria-label="`نمایش تصویر ${formatNumber(index + 1)}`"
+            :aria-current="selectedImageIndex === index ? 'true' : undefined"
+            @click="selectImage(index)">
+            <img :src="imgUrl" :alt="`${product?.title || 'محصول'} — بندانگشتی ${formatNumber(index + 1)}`" class="h-full w-full object-cover" @error="handleImageError(index)" />
+          </button>
+        </div>
+      </div>
     </v-dialog>
   </div>
 </template>
+
+<style scoped>
+.mobile-buy-bar {
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+</style>
