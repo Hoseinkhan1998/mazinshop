@@ -3,6 +3,14 @@ import type { Product, NewProduct, ProductVariant, NewVariant } from "~/types/Pr
 import axios from "axios";
 // import { getSupabaseClient } from "~/utils/supabase";
 
+export type ProductDetailsFetchResult =
+  | { status: "ok"; data: any }
+  | { status: "notFound"; data: null }
+  | { status: "error"; data: null; error: unknown }
+  | { status: "stale"; data: null };
+
+let latestDetailsRequestId = 0;
+
 export const useProductStore = defineStore("product", {
   state: () => ({
     products: [] as Product[],
@@ -81,24 +89,30 @@ export const useProductStore = defineStore("product", {
       await fetchFromNetwork();
     },
 
-    async fetchProductDetails(productId: number) {
+    async fetchProductDetails(productId: number): Promise<ProductDetailsFetchResult> {
+      const requestId = ++latestDetailsRequestId;
       const { $supabase } = useNuxtApp();
-      this.currentProductDetails = null; // ریست کردن قبل از واکشی
+      this.currentProductDetails = null;
       try {
         const { data, error } = await $supabase.rpc("get_product_details", {
           p_id: productId,
         });
-        if (error) throw error;
-        if (data) {
-          this.currentProductDetails = data;
-        } else {
-          // اگر محصولی با این ID پیدا نشد
-          console.warn(`Product with ID ${productId} not found.`);
-          // اینجا می‌توانید کاربر را به صفحه 404 هدایت کنید
+        if (requestId !== latestDetailsRequestId) {
+          return { status: "stale", data: null };
         }
+        if (error) throw error;
+        if (data && data.product) {
+          this.currentProductDetails = data;
+          return { status: "ok", data };
+        }
+        console.warn(`Product with ID ${productId} not found.`);
+        return { status: "notFound", data: null };
       } catch (error) {
+        if (requestId !== latestDetailsRequestId) {
+          return { status: "stale", data: null };
+        }
         console.error("Error fetching product details:", error);
-        // نمایش خطا به کاربر
+        return { status: "error", data: null, error };
       }
     },
 

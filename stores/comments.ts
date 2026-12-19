@@ -22,14 +22,18 @@ export interface CommentWithMeta {
 interface State {
   commentsByProduct: Record<number, CommentWithMeta[]>;
   loadingByProduct: Record<number, boolean>;
+  errorByProduct: Record<number, string | null>;
   adminComments: CommentWithMeta[];
   adminLoading: boolean;
 }
+
+const commentRequestSeq = new Map<number, number>();
 
 export const useCommentsStore = defineStore("comments", {
   state: (): State => ({
     commentsByProduct: {},
     loadingByProduct: {},
+    errorByProduct: {},
     adminComments: [],
     adminLoading: false,
   }),
@@ -41,7 +45,11 @@ export const useCommentsStore = defineStore("comments", {
       const authStore = useAuthStore();
       const { $supabase } = useNuxtApp();
 
+      const seq = (commentRequestSeq.get(productId) || 0) + 1;
+      commentRequestSeq.set(productId, seq);
+
       this.loadingByProduct[productId] = true;
+      this.errorByProduct[productId] = null;
 
       try {
         const {
@@ -63,6 +71,8 @@ export const useCommentsStore = defineStore("comments", {
             Authorization: `Bearer ${token || config.public.supabaseKey}`,
           },
         });
+
+        if (commentRequestSeq.get(productId) !== seq) return;
 
         const userId = authStore.user?.id || null;
 
@@ -90,10 +100,16 @@ export const useCommentsStore = defineStore("comments", {
 
         this.commentsByProduct[productId] = mapped;
       } catch (error) {
+        if (commentRequestSeq.get(productId) !== seq) return;
         console.error("Error fetching comments:", error);
-        this.commentsByProduct[productId] = [];
+        this.errorByProduct[productId] = "خطا در دریافت نظرات کاربران. لطفاً دوباره تلاش کنید.";
+        if (!this.commentsByProduct[productId]) {
+          this.commentsByProduct[productId] = [];
+        }
       } finally {
-        this.loadingByProduct[productId] = false;
+        if (commentRequestSeq.get(productId) === seq) {
+          this.loadingByProduct[productId] = false;
+        }
       }
     },
 
