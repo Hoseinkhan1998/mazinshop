@@ -22,7 +22,7 @@ export const business: BusinessInfo = {
   tradeName: "مزین شاپ",
   ownerName: "حسین مزینانی",
   email: "info@mazzinshop.ir",
-  mobile: "09358203460",
+  mobile: "09356383575",
   landline: "",
   address: "",
   postalCode: "1745693993",
