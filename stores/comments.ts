@@ -25,6 +25,7 @@ interface State {
   errorByProduct: Record<number, string | null>;
   adminComments: CommentWithMeta[];
   adminLoading: boolean;
+  adminError: string | null;
 }
 
 const commentRequestSeq = new Map<number, number>();
@@ -36,6 +37,7 @@ export const useCommentsStore = defineStore("comments", {
     errorByProduct: {},
     adminComments: [],
     adminLoading: false,
+    adminError: null,
   }),
 
   actions: {
@@ -276,6 +278,7 @@ export const useCommentsStore = defineStore("comments", {
       const { $supabase } = useNuxtApp();
 
       this.adminLoading = true;
+      this.adminError = null;
       try {
         const {
           data: { session },
@@ -320,6 +323,7 @@ export const useCommentsStore = defineStore("comments", {
         this.adminComments = mapped;
       } catch (error) {
         console.error("Error fetching admin comments:", error);
+        this.adminError = "دریافت نظرات با خطا مواجه شد. لطفاً دوباره تلاش کنید.";
         this.adminComments = [];
       } finally {
         this.adminLoading = false;

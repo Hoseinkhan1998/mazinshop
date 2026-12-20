@@ -1,93 +1,26 @@
-<template>
-  <div class=" px-4 max-w-3xl">
-    <h1 class="text-3xl font-bold mb-8 text-gray-800">✍️ افزودن مقاله جدید</h1>
-
-    <form @submit.prevent="submitArticle" class="bg-white !p-6 rounded-xl shadow-sm border border-gray-100">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">عنوان مقاله</label>
-          <input
-            v-model="form.title"
-            @input="generateSlug"
-            type="text"
-            class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-            placeholder="مثال: راهنمای خرید کفش کوهنوردی"
-            required />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">Slug (نامک URL)</label>
-          <input
-            v-model="form.slug"
-            type="text"
-            class="w-full px-4 py-2 border rounded-lg text-gray-600 ltr text-left"
-            placeholder="guide-buying-hiking-shoes"
-            required />
-          <p class="text-xs text-gray-400 mt-1">این قسمت در آدرس صفحه نمایش داده می‌شود (بهتر است انگلیسی باشد).</p>
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">تصویر شاخص</label>
-        <div class="flex items-center gap-4">
-          <div v-if="previewImage" class="w-32 h-24 rounded-lg overflow-hidden border">
-            <img :src="previewImage" class="w-full h-full object-cover" />
-          </div>
-          <div class="flex-1">
-            <input
-              type="file"
-              @change="handleFileChange"
-              accept="image/*"
-              class="block w-full text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-blue-50 hover:file:bg-blue-100" />
-          </div>
-        </div>
-        <input v-model="form.image_alt" type="text" class="w-full mt-3 px-4 py-2 border rounded-lg" placeholder="متن جایگزین تصویر (Alt Text) برای سئو" />
-      </div>
-
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">خلاصه متن (Meta Description)</label>
-        <textarea
-          v-model="form.excerpt"
-          rows="3"
-          class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-          placeholder="یک پاراگراف کوتاه که در گوگل و کارت‌های مقاله نمایش داده می‌شود..."
-          required></textarea>
-      </div>
-
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-2">متن کامل مقاله</label>
-        <textarea
-          v-model="form.content"
-          rows="15"
-          class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-          placeholder="متن مقاله خود را اینجا بنویسید. می‌توانید از تگ‌های HTML ساده مثل <h2>, <b>, <p> هم استفاده کنید."
-          required></textarea>
-      </div>
-
-      <div class="flex justify-end gap-4 pt-4 border-t">
-        <button type="button" @click="$router.push('/admin')" class="px-6 py-2 rounded-lg">انصراف</button>
-        <button type="submit" :disabled="loading" class="px-8 py-2 !bg-blue-600 text-white rounded-lg hover:!bg-blue-700 transition flex items-center gap-2">
-          <span v-if="loading">در حال ارسال...</span>
-          <span v-else>انتشار مقاله</span>
-        </button>
-      </div>
-    </form>
-  </div>
-</template>
-
 <script setup lang="ts">
+import { ref, reactive } from "vue";
 import { useArticlesStore } from "~/stores/articles";
+import { useToast } from "~/composables/useToast";
 
 definePageMeta({
-  layout: "default", // یا اگر لی‌اوت ادمین داری: 'admin'
-  middleware: ["admin-auth"], // محافظت از صفحه
+  layout: "default",
+  middleware: ["admin-auth"],
+});
+
+useHead({
+  title: "افزودن مقاله جدید | مزین شاپ",
 });
 
 const store = useArticlesStore();
 const router = useRouter();
+const { trigger: showToast } = useToast();
 
 const loading = ref(false);
+const slugTouched = ref(false);
 const imageFile = ref<File | null>(null);
 const previewImage = ref<string | null>(null);
+const fileInputRef = ref<HTMLInputElement | null>(null);
 
 const form = reactive({
   title: "",
@@ -97,54 +30,188 @@ const form = reactive({
   image_alt: "",
 });
 
-// تولید خودکار Slug از روی تایتل
-const generateSlug = () => {
-  // این یک تبدیل ساده است، اگر خواستی می‌تونی دستی هم تغییرش بدی
-  form.slug = form.title
+const slugify = (text: string) =>
+  text
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, "-") // فاصله به خط تیره
-    .replace(/[^a-z0-9\u0600-\u06FF-]/g, ""); // حذف کاراکترهای خاص
-};
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9\u0600-\u06FF-]/g, "");
 
-const handleFileChange = (e: any) => {
-  const file = e.target.files[0];
-  if (file) {
-    imageFile.value = file;
-    previewImage.value = URL.createObjectURL(file);
+const onTitleInput = () => {
+  if (!slugTouched.value) {
+    form.slug = slugify(form.title);
   }
 };
 
+const regenerateSlug = () => {
+  slugTouched.value = false;
+  form.slug = slugify(form.title);
+};
+
+const triggerFilePick = () => {
+  fileInputRef.value?.click();
+};
+
+const handleFileChange = (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (previewImage.value) URL.revokeObjectURL(previewImage.value);
+  imageFile.value = file;
+  previewImage.value = URL.createObjectURL(file);
+};
+
+const removeImage = () => {
+  if (previewImage.value) URL.revokeObjectURL(previewImage.value);
+  previewImage.value = null;
+  imageFile.value = null;
+  if (fileInputRef.value) fileInputRef.value.value = "";
+};
+
 const submitArticle = async () => {
-  if (!form.title || !form.content || !form.slug) return;
+  if (loading.value) return;
+  if (!form.title.trim() || !form.content.trim() || !form.slug.trim()) {
+    showToast("لطفاً عنوان، نامک و متن کامل مقاله را وارد کنید.", "error");
+    return;
+  }
 
   loading.value = true;
   try {
     let imageUrl = "";
-
-    // ۱. اول آپلود عکس
     if (imageFile.value) {
       imageUrl = await store.uploadArticleImage(imageFile.value);
     }
 
-    // ۲. ذخیره در دیتابیس
     await store.addArticle({
-      title: form.title,
-      slug: form.slug,
-      content: form.content, // اینجا بعداً می‌تونیم ادیتور HTML بذاریم
-      excerpt: form.excerpt,
+      title: form.title.trim(),
+      slug: form.slug.trim(),
+      content: form.content,
+      excerpt: form.excerpt.trim(),
       image_url: imageUrl,
-      image_alt: form.image_alt || form.title,
-      is_published: true, // فعلاً مستقیم منتشر می‌کنیم
+      image_alt: form.image_alt.trim() || form.title.trim(),
+      is_published: true,
     });
 
-    alert("مقاله با موفقیت منتشر شد!");
-    router.push("/articles"); // هدایت به صفحه مقالات
-  } catch (error) {
-    console.error(error);
-    alert("خطا در ثبت مقاله");
+    showToast("مقاله با موفقیت منتشر شد.", "success");
+    await router.push("/articles");
+  } catch (error: any) {
+    console.error("submitArticle error:", error);
+    showToast(error?.message || "خطا در ثبت مقاله.", "error");
   } finally {
     loading.value = false;
   }
 };
 </script>
+
+<template>
+  <div class="page-container py-6 pb-12 sm:py-8">
+    <AdminNav />
+
+    <div class="mx-auto max-w-3xl">
+      <header class="mb-6">
+        <h1 class="page-title font-black text-stone-900">افزودن مقاله جدید</h1>
+      </header>
+
+      <form
+        class="flex flex-col gap-5 rounded-panel border-[1px] border-brand-200 bg-[#fff] p-5 shadow-resting sm:p-6"
+        novalidate
+        @submit.prevent="submitArticle">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <v-text-field
+            v-model="form.title"
+            label="عنوان مقاله *"
+            variant="outlined"
+            density="comfortable"
+            placeholder="مثال: راهنمای چیدمان گلدان‌های سرامیکی"
+            hide-details="auto"
+            required
+            @update:model-value="onTitleInput" />
+
+          <div>
+            <v-text-field
+              v-model="form.slug"
+              label="نامک (Slug URL) *"
+              dir="ltr"
+              variant="outlined"
+              density="comfortable"
+              placeholder="ceramic-vase-guide"
+              hide-details="auto"
+              required
+              @update:model-value="slugTouched = true" />
+            <div class="mt-1.5 flex items-center justify-between gap-2">
+              <p class="text-xs text-stone-500">بهتر است کوتاه و انگلیسی باشد.</p>
+              <button
+                type="button"
+                class="min-h-11 px-2 text-xs font-bold text-primary cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                @click="regenerateSlug">
+                تولید خودکار نامک
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Image Picker -->
+        <div class="flex flex-col gap-3 rounded-card border-[1px] border-brand-200 bg-brand-50 p-4">
+          <p class="text-sm font-bold text-stone-800">تصویر شاخص</p>
+
+          <input ref="fileInputRef" type="file" accept="image/*" class="sr-only" @change="handleFileChange" />
+
+          <div class="flex flex-wrap items-center gap-4">
+            <div v-if="previewImage" class="relative h-24 w-32 overflow-hidden rounded-input border-[1px] border-brand-200 bg-[#fff]">
+              <img :src="previewImage" alt="پیش‌نمایش تصویر مقاله" class="h-full w-full object-cover" />
+              <button
+                type="button"
+                aria-label="حذف تصویر"
+                class="absolute top-1 end-1 flex h-11 w-11 items-center justify-center rounded-full bg-stone-900/75 text-[#fff] cursor-pointer hover:bg-error focus-visible:outline-2 focus-visible:outline-[#fff]"
+                @click="removeImage">
+                <v-icon icon="mdi-close" size="18" aria-hidden="true" />
+              </button>
+            </div>
+
+            <v-btn type="button" color="primary" variant="outlined" height="44" @click="triggerFilePick">
+              <v-icon start size="18" aria-hidden="true">mdi-image-plus-outline</v-icon>
+              {{ previewImage ? "تغییر تصویر" : "انتخاب تصویر" }}
+            </v-btn>
+          </div>
+
+          <v-text-field
+            v-model="form.image_alt"
+            label="متن جایگزین تصویر (Alt Text)"
+            variant="outlined"
+            density="comfortable"
+            bg-color="surface"
+            hide-details="auto" />
+        </div>
+
+        <v-textarea
+          v-model="form.excerpt"
+          label="خلاصه متن (Meta Description) *"
+          variant="outlined"
+          rows="3"
+          auto-grow
+          hide-details="auto"
+          placeholder="یک پاراگراف کوتاه برای نمایش در کارت مقاله و نتایج جست‌وجو..."
+          required />
+
+        <v-textarea
+          v-model="form.content"
+          label="متن کامل مقاله *"
+          variant="outlined"
+          rows="12"
+          auto-grow
+          hide-details="auto"
+          placeholder="متن مقاله را اینجا بنویسید. می‌توانید از تگ‌های سادهٔ HTML مثل <h2> و <p> نیز استفاده کنید."
+          required />
+
+        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-brand-200 pt-4">
+          <v-btn to="/articles" variant="text" height="44" :disabled="loading">
+            انصراف
+          </v-btn>
+          <v-btn type="submit" color="primary" variant="flat" height="48" class="px-8 font-bold" :loading="loading" :disabled="loading">
+            انتشار مقاله
+          </v-btn>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
