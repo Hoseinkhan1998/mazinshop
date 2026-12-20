@@ -21,6 +21,8 @@ export const useArticlesStore = defineStore("articles", {
     articles: [] as Article[], // لیست مقالات
     currentArticle: null as Article | null, // مقاله تکی برای صفحه نمایش
     loading: false,
+    listError: null as string | null,
+    articleError: null as string | null,
   }),
   actions: {
     // ۱. دریافت لیست مقالات منتشر شده (برای بخش عمومی)
@@ -30,12 +32,14 @@ export const useArticlesStore = defineStore("articles", {
 
       try {
         this.loading = true;
+        this.listError = null;
         const response = await axios.get(url, {
           headers: { apikey: config.public.supabaseKey },
         });
-        this.articles = response.data;
+        this.articles = Array.isArray(response.data) ? response.data : [];
       } catch (error) {
         console.error("Error fetching articles:", error);
+        this.listError = "دریافت فهرست مقالات با خطا مواجه شد. لطفاً دوباره تلاش کنید.";
       } finally {
         this.loading = false;
       }
@@ -44,11 +48,13 @@ export const useArticlesStore = defineStore("articles", {
     // ۲. دریافت یک مقاله با Slug (برای صفحه داخلی مقاله)
     async fetchArticleBySlug(slug: string) {
       const config = useRuntimeConfig();
+      const encodedSlug = encodeURIComponent(slug);
       // ما اینجا single() استفاده نمی‌کنیم چون axios آرایه برمی‌گرداند، خودمان عنصر اول را می‌گیریم
-      const url = `${config.public.supabaseUrl}/rest/v1/articles?slug=eq.${slug}&select=*`;
+      const url = `${config.public.supabaseUrl}/rest/v1/articles?slug=eq.${encodedSlug}&select=*`;
 
       try {
         this.loading = true;
+        this.articleError = null;
         const response = await axios.get(url, {
           headers: { apikey: config.public.supabaseKey },
         });
@@ -56,9 +62,12 @@ export const useArticlesStore = defineStore("articles", {
           this.currentArticle = response.data[0];
           return this.currentArticle;
         }
+        this.currentArticle = null;
         return null;
       } catch (error) {
         console.error("Error fetching article by slug:", error);
+        this.articleError = "دریافت اطلاعات مقاله با خطا مواجه شد. لطفاً دوباره تلاش کنید.";
+        this.currentArticle = null;
         return null;
       } finally {
         this.loading = false;
