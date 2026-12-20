@@ -123,66 +123,76 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-  <div class="!p-3 !overflow-y-hidden">
-    <div class="!p-3 !pt-0 !rounded-xl border-2 border-primarymain border-dashed relative h-[70vh] overflow-y-auto">
-      <h2 v-if="isEditMode" class="text-2xl truncate font-semibold mb-6 sticky top-0 bg-white py-4 z-30 text-center">ویرایش مشخصات اصلی</h2>
-      <h2 v-else class="text-2xl font-semibold mb-6 text-center">افزودن محصول جدید</h2>
-      <form @submit.prevent="handleSubmit">
-        <div class="mb-6">
-          <label class="block text-gray-500 text-sm mb-2">تصاویر محصول (حداکثر ۸ تصویر، هر کدام تا 300KB)</label>
-          <div class="grid grid-cols-4 sm:grid-cols-6 gap-2 justify-items-center">
-            <div
-              v-if="previewUrls.length < 8"
-              @click="fileInput?.click()"
-              class="w-20 h-20 flex items-center justify-center border-2 border-dashed rounded-lg cursor-pointer hover:bg-gray-100">
-              <v-icon size="x-large">mdi-image-plus</v-icon>
-            </div>
-            <div v-for="(image, index) in previewUrls" :key="index" class="relative">
-              <img :src="image.url" class="w-24 h-20 object-cover rounded-lg border" />
-              <button
-                type="button"
-                @click="removeImage(index)"
-                class="absolute top-0 right-0 text-white rounded-full w-6 h-6 flex items-center justify-center">
-                <v-icon class="!text-white !text-sm">mdi-close</v-icon>
-              </button>
-            </div>
+  <div class="rounded-card border-[1px] border-dashed border-brand-300 bg-brand-50/40 p-4 sm:p-5">
+    <h2 class="mb-5 text-center text-lg font-bold text-stone-900 sm:text-xl">
+      {{ isEditMode ? "ویرایش مشخصات اصلی" : "افزودن محصول جدید" }}
+    </h2>
+
+    <form class="flex flex-col gap-4" @submit.prevent="handleSubmit">
+      <div>
+        <label class="mb-2 block text-xs font-bold text-stone-700 sm:text-sm">تصاویر محصول (حداکثر ۸ تصویر، هر کدام تا ۳۰۰ کیلوبایت)</label>
+        <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+          <button
+            v-if="previewUrls.length < 8"
+            type="button"
+            aria-label="افزودن تصویر محصول"
+            class="flex aspect-square w-full items-center justify-center rounded-input border-[2px] border-dashed border-brand-300 bg-[#fff] text-primary cursor-pointer transition-colors hover:border-primary hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none"
+            @click="fileInput?.click()">
+            <v-icon icon="mdi-image-plus" size="28" aria-hidden="true" />
+          </button>
+
+          <div v-for="(image, index) in previewUrls" :key="index" class="relative aspect-square overflow-hidden rounded-input border-[1px] border-brand-200 bg-[#fff]">
+            <img :src="image.url" :alt="`تصویر ${index + 1}`" class="h-full w-full object-cover" />
+            <button
+              type="button"
+              aria-label="حذف تصویر"
+              class="absolute top-0.5 end-0.5 flex h-11 w-11 items-center justify-center rounded-full bg-stone-900/75 text-[#fff] cursor-pointer hover:bg-error focus-visible:outline-2 focus-visible:outline-[#fff]"
+              @click="removeImage(index)">
+              <v-icon icon="mdi-close" size="18" aria-hidden="true" />
+            </button>
           </div>
-          <input type="file" ref="fileInput" @change="handleFileChange" class="hidden" accept="image/*" multiple />
         </div>
+        <input ref="fileInput" type="file" class="sr-only" accept="image/*" multiple @change="handleFileChange" />
+      </div>
 
-        <v-select
-          v-model="form.type_id"
-          :items="typesStore.types"
-          item-title="typename"
-          item-value="id"
-          density="compact"
-          label="نوع محصول"
-          variant="outlined"
-          :rules="[(v) => !!v || 'انتخاب نوع الزامی است']"
-          required
-          :disabled="isEditMode && productToEdit && productToEdit.product_variants.length > 0"
-          hint="برای تغییر نوع، ابتدا باید تمام نسخه‌های محصول را حذف کنید."
-          :persistent-hint="isEditMode && productToEdit && productToEdit.product_variants.length > 0"
-          class="mb-4"></v-select>
+      <v-select
+        v-model="form.type_id"
+        :items="typesStore.types"
+        item-title="typename"
+        item-value="id"
+        density="comfortable"
+        label="نوع محصول"
+        variant="outlined"
+        :rules="[(v) => !!v || 'انتخاب نوع الزامی است']"
+        required
+        :disabled="isEditMode && Boolean(productToEdit && productToEdit.product_variants.length > 0)"
+        hint="برای تغییر نوع، ابتدا باید تمام نسخه‌های محصول را حذف کنید."
+        :persistent-hint="isEditMode && Boolean(productToEdit && productToEdit.product_variants.length > 0)"
+        hide-details="auto" />
 
-        <v-text-field
-          v-model="form.title"
-          density="compact"
-          label="عنوان محصول"
-          variant="outlined"
-          :rules="[(v) => !!v || 'عنوان الزامی است']"
-          required
-          class="mb-4"></v-text-field>
+      <v-text-field
+        v-model="form.title"
+        density="comfortable"
+        label="عنوان محصول"
+        variant="outlined"
+        :rules="[(v) => !!v || 'عنوان الزامی است']"
+        required
+        hide-details="auto" />
 
-        <v-textarea v-model="form.description" density="compact" rows="4" label="توضیحات" variant="outlined" class="mb-4"></v-textarea>
+      <v-textarea
+        v-model="form.description"
+        density="comfortable"
+        rows="4"
+        label="توضیحات"
+        variant="outlined"
+        hide-details="auto" />
 
-        <div class="flex justify-end !space-x-2">
-          <v-btn type="button" @click="emit('cancel')">انصراف</v-btn>
-          <v-btn type="submit" :loading="isSubmitting" color="primary">
-            {{ isEditMode ? "ذخیره تغییرات" : "ادامه (افزودن نسخه‌ها)" }}
-          </v-btn>
-        </div>
-      </form>
-    </div>
+      <div class="flex flex-wrap justify-end gap-2 pt-2">
+        <v-btn type="button" variant="text" height="44" :disabled="isSubmitting" @click="emit('cancel')">انصراف</v-btn>
+        <v-btn type="submit" color="primary" variant="flat" height="44" class="px-6 font-bold" :loading="isSubmitting" :disabled="isSubmitting">
+          {{ isEditMode ? "ذخیره تغییرات" : "ادامه (افزودن نسخه‌ها)" }}
+        </v-btn>
+      </div>
+    </form>
   </div>
 </template>

@@ -296,17 +296,26 @@ const cancelEdit = () => {
   });
 };
 
-const handleDelete = async (variant: ProductVariant) => {
-  if (confirm(`آیا از حذف این نسخه مطمئن هستید؟`) && product.value) {
-    isSubmitting.value = true;
-    try {
-      await productStore.deleteVariant(variant.id, product.value.id);
-      showToast("نسخه با موفقیت حذف شد.", "success");
-    } catch (error) {
-      showToast("خطا در حذف نسخه.", "error");
-    } finally {
-      isSubmitting.value = false;
-    }
+const deleteDialog = ref(false);
+const variantToDelete = ref<ProductVariant | null>(null);
+
+const handleDelete = (variant: ProductVariant) => {
+  variantToDelete.value = variant;
+  deleteDialog.value = true;
+};
+
+const confirmDeleteVariant = async () => {
+  if (!variantToDelete.value || !product.value || isSubmitting.value) return;
+  isSubmitting.value = true;
+  try {
+    await productStore.deleteVariant(variantToDelete.value.id, product.value.id);
+    showToast("نسخه با موفقیت حذف شد.", "success");
+    deleteDialog.value = false;
+    variantToDelete.value = null;
+  } catch (error) {
+    showToast("خطا در حذف نسخه.", "error");
+  } finally {
+    isSubmitting.value = false;
   }
 };
 
@@ -442,135 +451,148 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-  <div class="!p-3 !overflow-y-hidden" v-if="product">
-    <div class="!p-3 !pt-0 !rounded-xl border-2 relative border-primarymain border-dashed h-[70vh] overflow-y-auto">
-      <h3 class="text-xl font-semibold py-6 sticky top-0 bg-white z-20 text-center">مدیریت نسخه‌ها برای: {{ product.title }}</h3>
+  <div v-if="product" class="rounded-card border-[1px] border-dashed border-brand-300 bg-brand-50/40 p-4 sm:p-5">
+    <h3 class="mb-4 text-center text-lg font-bold text-stone-900">مدیریت نسخه‌ها برای: {{ product.title }}</h3>
 
-      <v-list v-if="product.product_variants && product.product_variants.length > 0" density="compact">
-        <v-list-item v-for="variant in product.product_variants" :key="variant.id" class="border-b">
-          <v-list-item-title>{{ formatAttributes(variant.attributes) }}</v-list-item-title>
-          <v-list-item-subtitle>
-            <span> قیمت: {{ Number(variant.price).toLocaleString("fa-IR") }} تومان - موجودی: {{ variant.stock_quantity }} عدد </span>
-
-            <!-- ✅ badge تخفیف -->
-            <v-chip v-if="Number((variant as any).discount_percent || 0) > 0" color="red" variant="flat" class="!h-6 !text-xs !px-2">
+    <ul v-if="product.product_variants && product.product_variants.length > 0" class="mb-5 flex flex-col divide-y divide-brand-200 rounded-input border-[1px] border-brand-200 bg-[#fff]">
+      <li v-for="variant in product.product_variants" :key="variant.id" class="flex flex-wrap items-center justify-between gap-3 p-3">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-bold text-stone-900">{{ formatAttributes(variant.attributes) || "نسخهٔ پیش‌فرض" }}</p>
+          <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-600">
+            <span>قیمت: {{ Number(variant.price).toLocaleString("fa-IR") }} تومان</span>
+            <span>موجودی: {{ Number(variant.stock_quantity).toLocaleString("fa-IR") }} عدد</span>
+            <span v-if="Number((variant as any).discount_percent || 0) > 0" class="rounded-full bg-error px-2 py-0.5 text-xs font-bold text-[#fff]">
               {{ Number((variant as any).discount_percent || 0).toLocaleString("fa-IR") }}٪ تخفیف
-            </v-chip>
-
-            <!-- ✅ قیمت پس از تخفیف -->
-            <span v-if="(variant as any).discounted_price != null && Number((variant as any).discount_percent || 0) > 0" class="text-xs font-bold text-red-600">
-              قیمت جدید: {{ Number((variant as any).discounted_price).toLocaleString("fa-IR") }} تومان
             </span>
-          </v-list-item-subtitle>
-
-          <template v-slot:append>
-            <v-btn icon="mdi-delete" variant="text" size="small" color="error" @click="handleDelete(variant)"></v-btn>
-            <v-btn icon="mdi-pencil" variant="text" size="small" @click="startEditing(variant)"></v-btn>
-          </template>
-        </v-list-item>
-      </v-list>
-      <p v-else class="text-center text-gray-500 my-4">هنوز هیچ نسخه‌ای برای این محصول تعریف نشده است.</p>
-
-      <v-divider class="my-6"></v-divider>
-
-      <h4 class="font-semibold mb-4">{{ isEditMode ? "ویرایش نسخه" : "افزودن نسخه جدید" }}</h4>
-      <v-form ref="formRef" @submit.prevent="handleSubmit">
-        <div v-for="attr in relevantAttributes" :key="attr.id" class="mb-4">
-          <v-autocomplete
-            v-model="variantForm.attributes[attr.name]"
-            :items="optionsForAttributes[attr.id] || []"
-            :label="attr.name"
-            density="compact"
-            variant="outlined"
-            hide-details
-            required
-            :rules="[(v) => !!v || `${attr.name} الزامی است`]">
-          </v-autocomplete>
+            <span v-if="(variant as any).discounted_price != null && Number((variant as any).discount_percent || 0) > 0" class="font-bold text-error">
+              جدید: {{ Number((variant as any).discounted_price).toLocaleString("fa-IR") }} تومان
+            </span>
+          </div>
         </div>
 
-        <!-- ✅ Price with thousand separator -->
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="ویرایش نسخه"
+            class="flex h-11 w-11 items-center justify-center rounded-control text-primary cursor-pointer hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary"
+            @click="startEditing(variant)">
+            <v-icon icon="mdi-pencil-outline" size="20" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="حذف نسخه"
+            class="flex h-11 w-11 items-center justify-center rounded-control text-error cursor-pointer hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-primary"
+            @click="handleDelete(variant)">
+            <v-icon icon="mdi-delete-outline" size="20" aria-hidden="true" />
+          </button>
+        </div>
+      </li>
+    </ul>
+    <p v-else class="mb-5 rounded-input border border-dashed border-brand-300 bg-[#fff] py-6 text-center text-sm text-stone-500">
+      هنوز هیچ نسخه‌ای برای این محصول تعریف نشده است.
+    </p>
+
+    <h4 class="mb-4 text-base font-bold text-stone-900">{{ isEditMode ? "ویرایش نسخه" : "افزودن نسخه جدید" }}</h4>
+    <v-form ref="formRef" class="flex flex-col gap-4" @submit.prevent="handleSubmit">
+      <div v-for="attr in relevantAttributes" :key="attr.id">
+        <v-autocomplete
+          v-model="variantForm.attributes[attr.name]"
+          :items="optionsForAttributes[attr.id] || []"
+          :label="attr.name"
+          density="comfortable"
+          variant="outlined"
+          hide-details="auto"
+          required
+          :rules="[(v) => !!v || `${attr.name} الزامی است`]" />
+      </div>
+
+      <v-text-field
+        :model-value="priceInput"
+        label="قیمت اصلی (تومان)"
+        inputmode="numeric"
+        type="text"
+        dir="ltr"
+        density="comfortable"
+        variant="outlined"
+        hide-details="auto"
+        required
+        :rules="[(v) => (!!variantForm.price && variantForm.price > 0) || 'قیمت باید معتبر باشد']"
+        @update:model-value="onPriceInput" />
+
+      <p class="text-xs font-bold text-stone-600">در صورت داشتن تخفیف، فیلدهای زیر را تکمیل کنید (تخفیف بالای ۴۰٪ نشان ویژه می‌گیرد):</p>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <v-text-field
-          :model-value="priceInput"
-          @update:modelValue="onPriceInput"
-          label="قیمت اصلی (تومان)"
+          :model-value="discountPercentInput"
+          label="درصد تخفیف (۰ تا ۱۰۰)"
           inputmode="numeric"
           type="text"
-          density="compact"
+          dir="ltr"
+          density="comfortable"
           variant="outlined"
-          hide-details
-          required
-          class="mb-4"
-          :rules="[(v) => (!!variantForm.price && variantForm.price > 0) || 'قیمت باید معتبر باشد']">
-        </v-text-field>
+          hide-details="auto"
+          :disabled="discountsDisabled"
+          @update:model-value="onDiscountPercentInput" />
 
-        <!-- ✅ Discount hint -->
-        <div class="flex items-center gap-2">
-          <div class="text-xs text-neutral-500 mb-2 font-semibold">در صورت داشتن تخفیف، فیلدهای زیر را تکمیل کنید:</div>
-          <div class="text-gray-600 !-mt-2">
-            <v-icon>mdi-information-outline</v-icon>
-            <v-tooltip class="!text-[4px]" activator="parent" location="bottom">تخفیف بالای 40 درصد آیکون 🔥 میگیرد</v-tooltip>
-          </div>
-        </div>
-        <!-- ✅ discount percent & discounted price row -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-          <v-text-field
-            :model-value="discountPercentInput"
-            @update:modelValue="onDiscountPercentInput"
-            label="درصد تخفیف (۰ تا ۱۰۰)"
-            inputmode="numeric"
-            type="text"
-            density="compact"
-            variant="outlined"
-            hide-details
-            :disabled="discountsDisabled"></v-text-field>
-
-          <v-text-field
-            :model-value="discountedPriceInput"
-            @update:modelValue="onDiscountedPriceInput"
-            label="قیمت پس از تخفیف (تومان)"
-            inputmode="numeric"
-            type="text"
-            density="compact"
-            variant="outlined"
-            hide-details
-            :disabled="discountsDisabled"></v-text-field>
-        </div>
-        <div class="flex items-center gap-3 mb-3">
-          <v-checkbox
-            v-model="variantForm.pin_to_home_discount"
-            label="نمایش در صفحه اول"
-            color="primary"
-            density="compact"
-            hide-details
-            :disabled="!variantForm.discounted_price || !(variantForm.discount_percent > 0)" />
-
-          <p class="text-xs text-neutral-500">(فقط یک نسخه از هر محصول می‌تواند انتخاب شود.)</p>
-        </div>
         <v-text-field
-          v-model.number="variantForm.stock_quantity"
-          label="موجودی انبار"
-          type="number"
-          density="compact"
+          :model-value="discountedPriceInput"
+          label="قیمت پس از تخفیف (تومان)"
+          inputmode="numeric"
+          type="text"
+          dir="ltr"
+          density="comfortable"
           variant="outlined"
-          hide-details
-          required
-          class="mb-4"
-          :rules="[(v) => v >= 0 || 'موجودی نمی‌تواند منفی باشد']">
-        </v-text-field>
+          hide-details="auto"
+          :disabled="discountsDisabled"
+          @update:model-value="onDiscountedPriceInput" />
+      </div>
 
-        <div class="flex justify-between">
-          <div class="flex gap-2">
-            <v-btn v-if="isEditMode" @click="handleDuplicate" color="success" :loading="isSubmitting">ذخیره به عنوان نسخه جدید</v-btn>
-          </div>
-          <div class="flex items-center gap-3">
-            <v-btn v-if="isEditMode" @click="cancelEdit">انصراف</v-btn>
-            <v-btn type="submit" color="primary" :loading="isSubmitting">
-              {{ isEditMode ? "ذخیره تغییرات" : "افزودن نسخه" }}
-            </v-btn>
-          </div>
+      <div class="flex flex-wrap items-center gap-2 rounded-input border-[1px] border-brand-200 bg-[#fff] px-3 py-2">
+        <v-checkbox
+          v-model="variantForm.pin_to_home_discount"
+          label="نمایش در صفحه اول"
+          color="primary"
+          density="compact"
+          hide-details
+          :disabled="!variantForm.discounted_price || !(variantForm.discount_percent > 0)" />
+        <p class="text-xs text-stone-500">(فقط یک نسخه از هر محصول می‌تواند انتخاب شود.)</p>
+      </div>
+
+      <v-text-field
+        v-model.number="variantForm.stock_quantity"
+        label="موجودی انبار"
+        type="number"
+        dir="ltr"
+        density="comfortable"
+        variant="outlined"
+        hide-details="auto"
+        required
+        :rules="[(v) => v >= 0 || 'موجودی نمی‌تواند منفی باشد']" />
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div>
+          <v-btn v-if="isEditMode" color="success" variant="tonal" height="44" :loading="isSubmitting" @click="handleDuplicate">
+            ذخیره به عنوان نسخه جدید
+          </v-btn>
         </div>
-      </v-form>
-    </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <v-btn v-if="isEditMode" variant="text" height="44" :disabled="isSubmitting" @click="cancelEdit">انصراف</v-btn>
+          <v-btn type="submit" color="primary" variant="flat" height="44" class="px-6 font-bold" :loading="isSubmitting">
+            {{ isEditMode ? "ذخیره تغییرات" : "افزودن نسخه" }}
+          </v-btn>
+        </div>
+      </div>
+    </v-form>
+
+    <UiConfirmDialog
+      v-model="deleteDialog"
+      title="تأیید حذف نسخه"
+      message="آیا از حذف این نسخه مطمئن هستید؟ این عمل قابل بازگشت نیست."
+      confirm-label="حذف نسخه"
+      cancel-label="انصراف"
+      tone="danger"
+      :loading="isSubmitting"
+      @confirm="confirmDeleteVariant" />
   </div>
-  <div v-else class="text-center text-gray-500">در حال بارگذاری اطلاعات محصول...</div>
+  <div v-else class="py-8 text-center text-sm text-stone-500">در حال بارگذاری اطلاعات محصول...</div>
 </template>

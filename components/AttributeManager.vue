@@ -76,19 +76,19 @@ const handleSave = async () => {
 </script>
 
 <template>
-  <div class="!p-3">
-    <div class="!p-3 !rounded-xl border-2 border-primarymain border-dashed">
-      <p class="text-xl font-semibold mb-3">مدیریت مقادیرِ ویژگی‌ها بر اساس نوع</p>
+  <div class="rounded-card border-[1px] border-dashed border-brand-300 bg-brand-50/40 p-4 sm:p-5">
+    <p class="mb-4 text-base font-bold text-stone-900">مدیریت مقادیر ویژگی‌ها بر اساس نوع</p>
 
+    <div class="flex flex-col gap-4">
       <v-autocomplete
         v-model="selectedType"
         :items="typesStore.types"
         item-title="typename"
         label="۱. ابتدا نوع محصول را انتخاب کنید"
         variant="outlined"
-        density="compact"
+        density="comfortable"
         return-object
-        class="mb-4"></v-autocomplete>
+        hide-details="auto" />
 
       <v-autocomplete
         v-model="selectedAttribute"
@@ -96,29 +96,32 @@ const handleSave = async () => {
         item-title="name"
         label="۲. سپس ویژگی مورد نظر را انتخاب کنید"
         variant="outlined"
-        density="compact"
+        density="comfortable"
         return-object
-        class="mb-4"
-        :disabled="!selectedType"></v-autocomplete>
+        :disabled="!selectedType"
+        hide-details="auto" />
 
-      <div v-if="selectedType && selectedAttribute">
+      <div v-if="selectedType && selectedAttribute" class="flex flex-col gap-3">
         <v-text-field
           v-model="newAttributeValue"
-          label="۳. مقدار جدید (مثلا: قرمز) را وارد و Enter بزنید"
+          label="۳. مقدار جدید (مثلاً: قرمز) را وارد و Enter بزنید"
           variant="outlined"
-          density="compact"
+          density="comfortable"
           append-inner-icon="mdi-plus-box"
+          hide-details="auto"
           @keydown.enter.prevent="addValueToChips"
-          @click:append-inner="addValueToChips"></v-text-field>
+          @click:append-inner="addValueToChips" />
 
-        <div v-if="chipValues.length > 0" class="mt-2 border rounded-lg min-h-[50px]">
-          <v-chip v-for="(chip, index) in chipValues" :key="index" class="ml-2 mb-2" closable @click:close="removeChip(index)">
+        <div v-if="chipValues.length > 0" class="flex min-h-12 flex-wrap gap-2 rounded-input border-[1px] border-brand-200 bg-[#fff] p-3">
+          <v-chip v-for="(chip, index) in chipValues" :key="index" closable @click:close="removeChip(index)">
             {{ chip }}
           </v-chip>
         </div>
 
-        <div class="flex justify-end mt-6">
-          <v-btn color="primary" :loading="loading" @click="handleSave"> ذخیره مقادیر برای این ویژگی </v-btn>
+        <div class="flex justify-end pt-2">
+          <v-btn color="primary" variant="flat" height="44" class="px-6 font-bold" :loading="loading" @click="handleSave">
+            ذخیره مقادیر برای این ویژگی
+          </v-btn>
         </div>
       </div>
     </div>

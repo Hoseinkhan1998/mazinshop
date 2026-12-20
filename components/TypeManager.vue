@@ -472,170 +472,150 @@ const removeHeroImage = () => {
 </script>
 
 <template>
-  <div class="!p-3">
-    <div class="!p-3 !rounded-xl border-2 border-primarymain border-dashed">
-      <p class="text-xl font-semibold mb-3">مدیریت تایپ‌ها و ویژگی‌ها</p>
-      <div class="border rounded-lg">
-        <h4 class="font-semibold mb-4">{{ isEditMode ? `ویرایش نوع: ${editingType?.typename}` : "افزودن نوع جدید" }}</h4>
-        <v-text-field rounded="lg" v-model="typeName" label="نام نوع" variant="outlined" density="compact" class="mb-4" hide-details></v-text-field>
-        <!-- ✅ انتخاب/پیش‌نمایش تصویر دسته -->
-        <div class="mb-4">
-          <div class="flex items-center gap-4">
-            <div class="relative w-24 h-24 rounded-xl overflow-hidden border border-neutral-200 bg-neutral-50">
-              <img :src="effectiveTypeImageUrl" class="w-full h-full object-cover" draggable="false" />
+  <div class="rounded-card border-[1px] border-dashed border-brand-300 bg-brand-50/40 p-4 sm:p-5">
+    <p class="mb-4 text-lg font-bold text-stone-900">مدیریت انواع و ویژگی‌ها</p>
 
-              <!-- ضربدر حذف -->
-              <button
-                v-if="hasAnyRealImage"
-                type="button"
-                @click="clearSelectedImage"
-                class="absolute top-1 right-1 w-7 h-7 rounded-full text-white flex items-center justify-center transition"
-                aria-label="حذف تصویر">
-                ✕
-              </button>
-            </div>
+    <div class="flex flex-col gap-4 rounded-card border-[1px] border-brand-200 bg-[#fff] p-4">
+      <h4 class="text-base font-bold text-stone-900">
+        {{ isEditMode ? `ویرایش نوع: ${editingType?.typename}` : "افزودن نوع جدید" }}
+      </h4>
 
-            <div class="flex flex-col gap-2">
-              <v-btn color="primary" variant="flat" class="rounded-lg" @click="openFilePicker"> انتخاب / تغییر تصویر </v-btn>
+      <v-text-field v-model="typeName" label="نام نوع" variant="outlined" density="comfortable" hide-details="auto" />
 
-              <p class="text-xs text-neutral-500 leading-5">فقط JPG/PNG/WEBP — مربع نزدیک ۱:۱ — حداقل ۶۰۰×۶۰۰ — حداکثر ۱.۵MB</p>
-              <p class=" text-xs">
-                <span>برای ساخت تصویر با ابعاد مناسب از </span>
-                <span class="text-blue-600 text-sm cursor-pointer"><a href="https://imageresizer.com/" target="_blank"> این سایت</a></span> استفاده کنید
-              </p>
-            </div>
-          </div>
-
-          <!-- input واقعی فایل (مخفی) -->
-          <input ref="fileInputRef" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onFilePicked" />
-        </div>
-
-        <v-combobox
-          rounded="lg"
-          v-model="selectedAttributes"
-          :items="attributesStore.attributes"
-          item-title="name"
-          label="ویژگی‌های مربوط به این نوع را انتخاب یا تایپ کنید"
-          variant="outlined"
-          density="compact"
-          multiple
-          chips
-          closable-chips
-          return-object></v-combobox>
-
-        <v-checkbox v-model="showOnHome" label="انتخاب برای نمایش در صفحه اول (Hero)" density="compact" class="mt-2"></v-checkbox>
-
-        <div v-if="showOnHome" class="mt-3 border rounded-lg">
-          <p class="font-semibold mb-3">تنظیمات Hero برای این دسته‌بندی</p>
-
-          <v-text-field rounded="lg" v-model="heroTitle" label="عنوان اصلی Hero" variant="outlined" density="compact" class="mb-3" hide-details />
-
-          <v-textarea rounded="lg" v-model="heroSubtitle" label="زیرعنوان Hero" variant="outlined" density="compact" rows="3" class="mb-3" hide-details />
-
-          <!-- Hero Image Picker -->
-          <input ref="heroFileInput" type="file" accept="image/*" class="hidden" @change="onHeroFileChange" />
-
-          <div class="mb-2 text-sm text-gray-500">پیشنهاد: 1920×650 — حداقل 1600×500 — نسبت حدوداً 3:1</div>
-
-          <div v-if="heroImagePreview" class="relative w-full overflow-hidden rounded-xl border">
-            <img :src="heroImagePreview" class="w-full h-[180px] object-cover" />
-            <button
-              type="button"
-              class="absolute top-2 left-2 text-white rounded-full w-8 h-8 flex items-center justify-center"
-              @click="removeHeroImage"
-              aria-label="حذف تصویر">
-              ✕
-            </button>
-          </div>
-
+      <!-- Type image picker -->
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="relative h-24 w-24 shrink-0 overflow-hidden rounded-input border-[1px] border-brand-200 bg-brand-50">
+          <img :src="effectiveTypeImageUrl" alt="تصویر دسته" class="h-full w-full object-cover" draggable="false" />
           <button
-            v-else
+            v-if="hasAnyRealImage"
             type="button"
-            class="w-full h-[180px] rounded-xl border-2 border-dashed flex items-center justify-center transition"
-            @click="pickHeroImage">
-            انتخاب تصویر Hero
+            aria-label="حذف تصویر"
+            class="absolute top-0.5 end-0.5 flex h-11 w-11 items-center justify-center rounded-full bg-stone-900/75 text-[#fff] cursor-pointer hover:bg-error focus-visible:outline-2 focus-visible:outline-[#fff]"
+            @click="clearSelectedImage">
+            <v-icon icon="mdi-close" size="18" aria-hidden="true" />
           </button>
         </div>
 
-        <div class="flex justify-end mt-4 gap-2">
-          <v-btn v-if="isEditMode" @click="cancelEdit">انصراف</v-btn>
-          <v-btn color="primary" @click="handleSubmit" :loading="loading"> ذخیره </v-btn>
+        <div class="flex min-w-0 flex-1 flex-col items-start gap-2">
+          <v-btn type="button" color="primary" variant="flat" height="44" @click="openFilePicker">انتخاب / تغییر تصویر</v-btn>
+          <p class="text-xs leading-5 text-stone-600">فقط JPG/PNG/WEBP — مربع نزدیک ۱:۱ — حداقل ۶۰۰×۶۰۰ — حداکثر ۱.۵MB</p>
         </div>
+        <input ref="fileInputRef" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" @change="onFilePicked" />
       </div>
 
-      <v-divider class="my-4"></v-divider>
+      <v-combobox
+        v-model="selectedAttributes"
+        :items="attributesStore.attributes"
+        item-title="name"
+        label="ویژگی‌های مربوط به این نوع را انتخاب یا تایپ کنید"
+        variant="outlined"
+        density="comfortable"
+        multiple
+        chips
+        closable-chips
+        return-object
+        hide-details="auto" />
 
-      <v-list>
-        <v-list-subheader>لیست انواع تعریف شده</v-list-subheader>
-        <div class="!flex flex-col">
-          <v-list-item v-for="type in typesStore.types" :key="type.id" class="border-b">
-            <template v-slot:prepend>
-              <v-avatar size="44" rounded="lg">
-                <img :src="(type as any).image_url || DEFAULT_TYPE_IMAGE" class="w-full h-full object-cover" />
-              </v-avatar>
-            </template>
+      <v-checkbox v-model="showOnHome" label="انتخاب برای نمایش در صفحه اول (Hero)" color="primary" density="compact" hide-details />
 
-            <v-list-item-title class="flex items-center gap-2">
-              <span>{{ type.typename }}</span>
+      <div v-if="showOnHome" class="flex flex-col gap-3 rounded-input border-[1px] border-brand-200 bg-brand-50 p-4">
+        <p class="text-sm font-bold text-stone-900">تنظیمات Hero برای این دسته‌بندی</p>
 
-              <!-- Badge Hero -->
-              <v-chip v-if="(type as any).show_on_home" size="x-small" color="primary" variant="flat" class="!h-5"> بخش اصلی صفحه اول</v-chip>
-            </v-list-item-title>
+        <v-text-field v-model="heroTitle" label="عنوان اصلی Hero" variant="outlined" density="comfortable" bg-color="surface" hide-details="auto" />
+        <v-textarea v-model="heroSubtitle" label="زیرعنوان Hero" variant="outlined" density="comfortable" rows="3" bg-color="surface" hide-details="auto" />
 
-            <v-list-item-subtitle>
-              <div v-if="type && type.attributes && type.attributes.length > 0" class="mt-2">
-                <v-chip v-for="attr in type.attributes" :key="attr.id" size="small" class="ml-1 mb-1">{{ attr.name }}</v-chip>
-              </div>
-              <span v-else class="text-xs italic">هیچ ویژگی‌ای متصل نشده است.</span>
-            </v-list-item-subtitle>
-            <template v-slot:append>
-              <v-btn icon="mdi-delete" variant="text" size="small" color="error" @click="openDeleteDialog(type)"></v-btn>
-              <v-btn icon="mdi-pencil" class="text-primarymain" variant="text" size="small" @click="startEditing(type)"></v-btn>
-            </template>
-          </v-list-item>
+        <input ref="heroFileInput" type="file" accept="image/*" class="sr-only" @change="onHeroFileChange" />
+        <p class="text-xs text-stone-600">پیشنهاد: ۱۹۲۰×۶۵۰ — حداقل ۱۶۰۰×۵۰۰ — نسبت حدوداً ۳:۱</p>
+
+        <div v-if="heroImagePreview" class="relative w-full overflow-hidden rounded-input border-[1px] border-brand-200">
+          <img :src="heroImagePreview" alt="پیش‌نمایش Hero" class="h-44 w-full object-cover" />
+          <button
+            type="button"
+            aria-label="حذف تصویر Hero"
+            class="absolute top-1 end-1 flex h-11 w-11 items-center justify-center rounded-full bg-stone-900/75 text-[#fff] cursor-pointer hover:bg-error focus-visible:outline-2 focus-visible:outline-[#fff]"
+            @click="removeHeroImage">
+            <v-icon icon="mdi-close" size="18" aria-hidden="true" />
+          </button>
         </div>
-      </v-list>
+
+        <button
+          v-else
+          type="button"
+          class="flex h-36 w-full items-center justify-center rounded-input border-[2px] border-dashed border-brand-300 bg-[#fff] text-sm font-bold text-primary cursor-pointer hover:border-primary hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary"
+          @click="pickHeroImage">
+          انتخاب تصویر Hero
+        </button>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 pt-2">
+        <v-btn v-if="isEditMode" variant="text" height="44" :disabled="loading" @click="cancelEdit">انصراف</v-btn>
+        <v-btn color="primary" variant="flat" height="44" class="px-6 font-bold" :loading="loading" @click="handleSubmit">ذخیره</v-btn>
+      </div>
     </div>
 
-    <v-dialog v-model="deleteDialog" max-width="400">
-      <v-card class="!rounded-xl" v-if="typeToDelete">
-        <v-card-title class="d-flex align-center">
-          <v-icon color="error" class="ml-2">mdi-alert-circle</v-icon>
-          <span>تأیید حذف</span>
-        </v-card-title>
-        <v-divider></v-divider>
-        <v-card-text class="pt-4">
-          <p>
-            آیا از حذف تایپ <strong>"{{ typeToDelete.typename }}"</strong> مطمئن هستید؟
-          </p>
-          <p class="text-caption text-error mt-2">این عمل غیرقابل بازگشت است!</p>
-        </v-card-text>
-        <v-card-actions class="justify-end">
-          <v-btn color="grey" variant="text" @click="deleteDialog = false" :disabled="deleteLoading">انصراف</v-btn>
-          <v-btn color="error" variant="flat" @click="confirmDelete" :loading="deleteLoading">حذف</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <div class="mt-6">
+      <h3 class="mb-3 text-sm font-bold text-stone-600">لیست انواع تعریف‌شده</h3>
+      <ul class="flex flex-col divide-y divide-brand-200 rounded-card border-[1px] border-brand-200 bg-[#fff]">
+        <li v-for="type in typesStore.types" :key="type.id" class="flex flex-wrap items-center gap-3 p-3">
+          <img
+            :src="(type as any).image_url || DEFAULT_TYPE_IMAGE"
+            :alt="type.typename"
+            class="h-11 w-11 shrink-0 rounded-input border-[1px] border-brand-200 object-cover" />
 
-    <v-dialog v-model="editDialog" max-width="450">
-      <v-card class="!rounded-xl" v-if="editingType">
-        <v-card-title class="d-flex align-center">
-          <v-icon color="warning" class="ml-2">mdi-alert</v-icon>
-          <span>هشدار ویرایش</span>
-        </v-card-title>
-        <v-divider></v-divider>
-        <v-card-text class="pt-4">
-          <p>
-            این تایپ <strong>"{{ editingType.typename }}"</strong> در برخی محصولات استفاده شده است.
-          </p>
-          <p>آیا مطمئن هستید که می‌خواهید آن را ویرایش کنید؟</p>
-          <p class="text-caption text-warning mt-2">این تغییر ممکن است بر محصولات تأثیر بگذارد!</p>
-        </v-card-text>
-        <v-card-actions class="justify-end">
-          <v-btn color="grey" variant="text" @click="editDialog = false" :disabled="editLoading">انصراف</v-btn>
-          <v-btn color="warning" variant="flat" @click="confirmEdit" :loading="editLoading">با این حال ویرایش کن</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-bold text-stone-900">{{ type.typename }}</span>
+              <span v-if="(type as any).show_on_home" class="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-[#fff]">
+                نمایش در صفحه اول
+              </span>
+            </div>
+
+            <div v-if="type && type.attributes && type.attributes.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
+              <span v-for="attr in type.attributes" :key="attr.id" class="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-bold text-brand-800">
+                {{ attr.name }}
+              </span>
+            </div>
+            <p v-else class="mt-1 text-xs text-stone-500">هیچ ویژگی‌ای متصل نشده است.</p>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              :aria-label="`ویرایش ${type.typename}`"
+              class="flex h-11 w-11 items-center justify-center rounded-control text-primary cursor-pointer hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary"
+              @click="startEditing(type)">
+              <v-icon icon="mdi-pencil-outline" size="20" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              :aria-label="`حذف ${type.typename}`"
+              class="flex h-11 w-11 items-center justify-center rounded-control text-error cursor-pointer hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-primary"
+              @click="openDeleteDialog(type)">
+              <v-icon icon="mdi-delete-outline" size="20" aria-hidden="true" />
+            </button>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <UiConfirmDialog
+      v-model="deleteDialog"
+      title="تأیید حذف نوع"
+      :message="`آیا از حذف نوع «${typeToDelete?.typename || ''}» مطمئن هستید؟ این عمل غیرقابل بازگشت است.`"
+      confirm-label="حذف"
+      cancel-label="انصراف"
+      tone="danger"
+      :loading="deleteLoading"
+      @confirm="confirmDelete" />
+
+    <UiConfirmDialog
+      v-model="editDialog"
+      title="هشدار ویرایش"
+      :message="`این نوع «${editingType?.typename || ''}» در برخی محصولات استفاده شده است. آیا از ویرایش آن مطمئن هستید؟`"
+      confirm-label="با این حال ویرایش کن"
+      cancel-label="انصراف"
+      tone="warning"
+      :loading="editLoading"
+      @confirm="confirmEdit" />
   </div>
 </template>
