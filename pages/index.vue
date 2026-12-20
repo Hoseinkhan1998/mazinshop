@@ -288,9 +288,9 @@ onUnmounted(() => {
             alt="گلدان‌های رومیزی روی قفسه‌ی دفتر کار"
             loading="lazy"
             class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
-          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/45 to-transparent"></div>
+          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/65 to-brand-900/15"></div>
           <div class="relative z-10 p-6 sm:p-8">
-            <span class="text-xs font-bold text-brand-300 sm:text-sm">#فضای_کاری</span>
+            <span class="text-xs font-bold text-brand-200 sm:text-sm">#فضای_کاری</span>
             <h2 class="mt-2 text-2xl font-black leading-heading text-[#fff] sm:text-3xl">
               دفتر کار خود را<br />حرفه‌ای و خاص چیدمان کنید
             </h2>
@@ -309,9 +309,9 @@ onUnmounted(() => {
             alt="قفسه‌ی چوبی با گلدان و وسایل تزیینی در خانه"
             loading="lazy"
             class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
-          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/45 to-transparent"></div>
+          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/65 to-brand-900/15"></div>
           <div class="relative z-10 p-6 sm:p-8">
-            <span class="text-xs font-bold text-brand-300 sm:text-sm">#دکوراسیون_منزل</span>
+            <span class="text-xs font-bold text-brand-200 sm:text-sm">#دکوراسیون_منزل</span>
             <h2 class="mt-2 text-2xl font-black leading-heading text-[#fff] sm:text-3xl">
               روح زندگی در<br />جزئیات طراحی داخلی خانه
             </h2>

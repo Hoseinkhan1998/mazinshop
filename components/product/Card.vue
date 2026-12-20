@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Product card. The whole card is one link; keep interactive controls out of it.
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { getCardPrice, type CardVariant } from "~/utils/pricing";
 import { formatNumber } from "~/utils/format";
+
+const FALLBACK_IMAGE = "/images/type-default.jpg";
 
 const props = defineProps<{
   product: {
@@ -20,6 +22,10 @@ const props = defineProps<{
 const price = computed(() => getCardPrice(props.product.product_variants));
 const outOfStock = computed(() => price.value === null || price.value.outOfStock);
 const images = computed(() => props.product.image_urls ?? []);
+const failedPrimary = ref(false);
+const failedSecondary = ref(false);
+const primarySrc = computed(() => (failedPrimary.value || !images.value[0] ? FALLBACK_IMAGE : images.value[0]));
+const secondarySrc = computed(() => (failedSecondary.value || !images.value[1] ? FALLBACK_IMAGE : images.value[1]));
 </script>
 
 <template>
@@ -36,22 +42,24 @@ const images = computed(() => props.product.image_urls ?? []);
 
     <figure class="relative aspect-square overflow-hidden bg-stone-100">
       <img
-        :src="images[0] || '/images/type-default.jpg'"
+        :src="primarySrc"
         :alt="product.title"
         loading="lazy"
         decoding="async"
         class="h-full w-full object-cover transition duration-700 ease-in-out group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        :class="{ 'group-hover:opacity-0': images.length > 1, 'grayscale opacity-[0.6]': outOfStock }" />
+        :class="{ 'group-hover:opacity-0': images.length > 1, 'grayscale opacity-[0.6]': outOfStock }"
+        @error="failedPrimary = true" />
       <!-- Tailwind's hover variants only apply on hover-capable devices -->
       <img
         v-if="images.length > 1"
-        :src="images[1]"
+        :src="secondarySrc"
         alt=""
         aria-hidden="true"
         loading="lazy"
         decoding="async"
         class="absolute inset-0 h-full w-full object-cover opacity-[0] transition duration-500 ease-in-out group-hover:scale-110 group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        :class="{ grayscale: outOfStock }" />
+        :class="{ grayscale: outOfStock }"
+        @error="failedSecondary = true" />
 
       <span v-if="!outOfStock && price && price.percent > 0" class="absolute top-3 start-3 z-10 rounded-full bg-error px-3 text-xs font-bold leading-6">
         ٪{{ formatNumber(price.percent) }} تخفیف
