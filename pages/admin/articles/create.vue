@@ -11,6 +11,9 @@ definePageMeta({
 useHead({
   title: "افزودن مقاله جدید | مزین شاپ",
 });
+useSeoMeta({
+  robots: "noindex, nofollow",
+});
 
 const store = useArticlesStore();
 const router = useRouter();

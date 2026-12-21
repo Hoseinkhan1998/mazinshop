@@ -21,6 +21,9 @@ definePageMeta({
 useHead({
   title: "اطلاعات حساب کاربری | مزین شاپ",
 });
+useSeoMeta({
+  robots: "noindex, nofollow",
+});
 
 const { $supabase, $config } = useNuxtApp();
 const authStore = useAuthStore();

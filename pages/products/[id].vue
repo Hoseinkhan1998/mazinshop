@@ -13,6 +13,7 @@ import type { Product, ProductVariant } from "~/types/Product";
 import type { Attribute } from "~/stores/attributes";
 import { getEffectivePrice, hasDiscount, getDiscountPercent } from "~/utils/pricing";
 import { formatNumber, formatPersianDate } from "~/utils/format";
+import { buildBreadcrumbJsonLd, buildCanonicalUrl, buildProductJsonLd, resolveAbsoluteImageUrl } from "~/utils/seo";
 import {
   categorizeProductAttributes,
   resolveInitialVariantSelection,
@@ -98,9 +99,59 @@ const productType = computed(() => {
   return typesStore.types.find((t) => t.id === product.value!.type_id) || null;
 });
 
-// Keep SEO title truthful
+// Keep SEO metadata and JSON-LD truthful & null-safe
+const productCanonicalUrl = computed(() =>
+  product.value ? buildCanonicalUrl(`/products/${product.value.id}`) : buildCanonicalUrl(route.path),
+);
+const productDescriptionText = computed(() => {
+  const raw = (product.value?.description || "").trim().replace(/\s+/g, " ");
+  if (!raw) return product.value ? `${product.value.title} در فروشگاه اینترنتی مزین شاپ.` : "فروشگاه اینترنتی مزین شاپ";
+  return raw.length > 160 ? `${raw.slice(0, 157).trimEnd()}…` : raw;
+});
+const productOgImage = computed(() => resolveAbsoluteImageUrl(product.value?.image_urls?.[0]));
+
+useSeoMeta({
+  title: () => (product.value ? `${product.value.title} | مزین شاپ` : "مزین شاپ"),
+  description: () => productDescriptionText.value,
+  ogTitle: () => (product.value ? `${product.value.title} | مزین شاپ` : "مزین شاپ"),
+  ogDescription: () => productDescriptionText.value,
+  ogImage: () => productOgImage.value,
+  ogUrl: () => productCanonicalUrl.value,
+  ogType: "website",
+});
+
+const productJsonLd = computed(() => {
+  if (!product.value) return null;
+  return buildProductJsonLd({
+    title: product.value.title,
+    description: productDescriptionText.value,
+    image: product.value.image_urls?.[0] ?? null,
+    url: productCanonicalUrl.value,
+    priceToman: currentPrice.value ?? 0,
+    inStock: Boolean(hasVariants.value && !isOutOfStock.value && !isInvalidCombination.value),
+    sku: product.value.product_code || String(product.value.id),
+  });
+});
+
+const breadcrumbJsonLd = computed(() => {
+  if (!product.value) return null;
+  const items = [
+    { name: "خانه", url: buildCanonicalUrl("/") },
+    { name: "محصولات", url: buildCanonicalUrl("/products") },
+  ];
+  if (productType.value) {
+    items.push({ name: productType.value.typename, url: buildCanonicalUrl("/products") });
+  }
+  items.push({ name: product.value.title, url: productCanonicalUrl.value });
+  return buildBreadcrumbJsonLd(items);
+});
+
 useHead(() => ({
-  title: product.value ? `${product.value.title} | مزین شاپ` : "مزین شاپ",
+  link: [{ rel: "canonical", href: productCanonicalUrl.value }],
+  script: [
+    ...(productJsonLd.value ? [{ type: "application/ld+json", innerHTML: JSON.stringify(productJsonLd.value) }] : []),
+    ...(breadcrumbJsonLd.value ? [{ type: "application/ld+json", innerHTML: JSON.stringify(breadcrumbJsonLd.value) }] : []),
+  ],
 }));
 
 // ---------- Gallery ----------

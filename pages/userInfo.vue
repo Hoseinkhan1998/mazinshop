@@ -23,6 +23,9 @@ definePageMeta({
 useHead({
   title: "اطلاعات ارسال و فاکتور | مزین شاپ",
 });
+useSeoMeta({
+  robots: "noindex, nofollow",
+});
 
 const { $supabase, $config } = useNuxtApp();
 const authStore = useAuthStore();

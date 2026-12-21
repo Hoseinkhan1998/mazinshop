@@ -9,6 +9,9 @@ import { business } from "~/config/business";
 useHead({
   title: "ورود به حساب کاربری | مزین شاپ",
 });
+useSeoMeta({
+  robots: "noindex, nofollow",
+});
 
 const { trigger: showToast } = useToast();
 const route = useRoute();

@@ -14,6 +14,9 @@ definePageMeta({
 useHead({
   title: "مدیریت محصولات | مزین شاپ",
 });
+useSeoMeta({
+  robots: "noindex, nofollow",
+});
 
 const FALLBACK_IMAGE = "/images/type-default.jpg";
 

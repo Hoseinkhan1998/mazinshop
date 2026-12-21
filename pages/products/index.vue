@@ -9,12 +9,25 @@ import { useListingResource } from "~/composables/useListingResource";
 import { formatNumber, formatToman } from "~/utils/format";
 import { getStaggerDelayMs } from "~/utils/motion";
 import { matchesProductSearch } from "~/utils/productSearch";
+import { buildCanonicalUrl } from "~/utils/seo";
 import {
   changeListingCategory, emptyRefinements, listingDraft, listingQuery, listingStatsQuery, parseListingQuery, setAttributeFilter,
   supportsAttributes, validatePriceRange, type ListingDraft, type ListingRefinements,
 } from "~/utils/productListing";
 
 definePageMeta({ ownContainer: true });
+
+useSeoMeta({
+  title: "محصولات | مزین شاپ",
+  description: "مرور و فیلتر لوازم و متریال دکوراسیون خانه در فروشگاه اینترنتی مزین شاپ.",
+  ogTitle: "محصولات | مزین شاپ",
+  ogDescription: "مرور و فیلتر لوازم و متریال دکوراسیون خانه در فروشگاه اینترنتی مزین شاپ.",
+  ogUrl: buildCanonicalUrl("/products"),
+  ogType: "website",
+});
+useHead({
+  link: [{ rel: "canonical", href: buildCanonicalUrl("/products") }],
+});
 
 type ListingResult = { products: Product[] };
 type PriceStats = { min: number; max: number };

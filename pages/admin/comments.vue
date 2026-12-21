@@ -11,6 +11,9 @@ definePageMeta({
 useHead({
   title: "مدیریت نظرات | مزین شاپ",
 });
+useSeoMeta({
+  robots: "noindex, nofollow",
+});
 
 const commentsStore = useCommentsStore();
 const { trigger: showToast } = useToast();

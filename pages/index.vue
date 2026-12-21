@@ -4,9 +4,41 @@ import { useTypesStore } from "~/stores/types";
 import { useProductStore } from "~/stores/products";
 import { formatNumber } from "~/utils/format";
 import { HERO_DEFAULT_IMAGE, resolveHeroSlides } from "~/utils/homePage";
+import { business } from "~/config/business";
+import {
+  DEFAULT_OG_IMAGE,
+  SITE_LOGO_URL,
+  SITE_URL,
+  buildCanonicalUrl,
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+} from "~/utils/seo";
+
+useSeoMeta({
+  title: "مزین شاپ | لوازم و متریال دکوراسیون خانه",
+  description: "فروشگاه اینترنتی مزین شاپ؛ لوازم و متریال دکوراسیون خانه با طراحی مینیمال، ارسال مطمئن و ۷ روز کاری مهلت انصراف.",
+  ogTitle: "مزین شاپ | لوازم و متریال دکوراسیون خانه",
+  ogDescription: "فروشگاه اینترنتی مزین شاپ؛ لوازم و متریال دکوراسیون خانه با طراحی مینیمال و متریال گرم و ماندگار.",
+  ogImage: DEFAULT_OG_IMAGE,
+  ogUrl: buildCanonicalUrl("/"),
+  ogType: "website",
+});
+
+const organizationJsonLd = buildOrganizationJsonLd({
+  siteName: business.tradeName,
+  url: SITE_URL,
+  logoUrl: SITE_LOGO_URL,
+  email: business.email || undefined,
+  telephone: business.mobile || undefined,
+});
+const webSiteJsonLd = buildWebSiteJsonLd(business.tradeName, SITE_URL);
 
 useHead({
-  title: "مزین شاپ | لوازم و متریال دکوراسیون خانه",
+  link: [{ rel: "canonical", href: buildCanonicalUrl("/") }],
+  script: [
+    { type: "application/ld+json", innerHTML: JSON.stringify(organizationJsonLd) },
+    { type: "application/ld+json", innerHTML: JSON.stringify(webSiteJsonLd) },
+  ],
 });
 
 const typesStore = useTypesStore();

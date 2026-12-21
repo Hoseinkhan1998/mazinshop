@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { useArticlesStore } from "~/stores/articles";
 import { formatPersianDate } from "~/utils/format";
 import { ARTICLE_FALLBACK_IMAGE, resolveArticleImage } from "~/utils/articles";
+import { buildCanonicalUrl } from "~/utils/seo";
 
 const store = useArticlesStore();
 const failedImages = ref<Set<string>>(new Set());
@@ -10,6 +11,13 @@ const failedImages = ref<Set<string>>(new Set());
 useSeoMeta({
   title: "وبلاگ و مقالات | مزین شاپ",
   description: "جدیدترین مقالات، راهنمای خرید و ایده‌های چیدمان و دکوراسیون خانه در مزین شاپ.",
+  ogTitle: "وبلاگ و مقالات | مزین شاپ",
+  ogDescription: "جدیدترین مقالات، راهنمای خرید و ایده‌های چیدمان و دکوراسیون خانه در مزین شاپ.",
+  ogUrl: buildCanonicalUrl("/articles"),
+  ogType: "website",
+});
+useHead({
+  link: [{ rel: "canonical", href: buildCanonicalUrl("/articles") }],
 });
 
 const { pending, refresh } = await useAsyncData("articles", async () => {

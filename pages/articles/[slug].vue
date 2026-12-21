@@ -9,6 +9,7 @@ import {
   resolveArticleImage,
   sanitizeArticleHtml,
 } from "~/utils/articles";
+import { buildCanonicalUrl, resolveAbsoluteImageUrl } from "~/utils/seo";
 
 const route = useRoute();
 const store = useArticlesStore();
@@ -34,18 +35,23 @@ const markImageFailed = (url: string | null | undefined) => {
   failedImages.value = next;
 };
 
+const articleCanonicalUrl = computed(() => buildCanonicalUrl(`/articles/${encodeURIComponent(slug.value)}`));
+
 useSeoMeta({
   title: () => (article.value ? `${article.value.title} | مزین شاپ` : "مقاله | مزین شاپ"),
   description: () => article.value?.excerpt || "مقالات و راهنمای خرید مزین شاپ",
   ogTitle: () => article.value?.title || "مزین شاپ",
   ogDescription: () => article.value?.excerpt || "",
-  ogImage: () => article.value?.image_url || undefined,
+  ogImage: () => resolveAbsoluteImageUrl(article.value?.image_url),
+  ogUrl: () => articleCanonicalUrl.value,
+  ogType: "article",
   twitterCard: "summary_large_image",
 });
 
 const jsonLd = computed(() => buildArticleJsonLd(article.value));
 
 useHead(() => ({
+  link: [{ rel: "canonical", href: articleCanonicalUrl.value }],
   script: jsonLd.value
     ? [
         {

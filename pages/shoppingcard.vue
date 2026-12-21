@@ -12,6 +12,9 @@ import { formatNumber } from "~/utils/format";
 useHead({
   title: "سبد خرید | مزین شاپ",
 });
+useSeoMeta({
+  robots: "noindex, nofollow",
+});
 
 const FALLBACK_IMAGE = "/images/type-default.jpg";
 
