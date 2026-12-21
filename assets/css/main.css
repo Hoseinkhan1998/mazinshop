@@ -49,6 +49,14 @@
   --z-header: 50;
   --z-overlay: 2400; /* Vuetify overlays / dialogs */
   --z-toast: 10000; /* always above dialogs */
+
+  /* Motion language tokens */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --dur-fast: 220ms;
+  --dur-base: 420ms;
+  --dur-slow: 680ms;
+  --stagger-step: 60ms;
 }
 
 /* ---------- Font ---------- */
@@ -130,6 +138,104 @@
       font-size: 1.5rem;
     }
   }
+
+  /* ---------- V2 Editorial Motion Utilities (GPU-only) ---------- */
+  .reveal.reveal-ready {
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  .reveal-up.reveal-ready {
+    transform: translate3d(0, 20px, 0);
+  }
+  .reveal-scale.reveal-ready {
+    transform: scale3d(0.96, 0.96, 1);
+  }
+  .reveal-fade.reveal-ready {
+    transform: none;
+  }
+  .reveal.is-revealed {
+    opacity: 1;
+    transform: none;
+    will-change: auto;
+    transition:
+      opacity var(--dur-slow) var(--ease-editorial),
+      transform var(--dur-slow) var(--ease-editorial);
+  }
+
+  @keyframes mazin-marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  .marquee-track {
+    animation: mazin-marquee 28s linear infinite;
+    will-change: transform;
+  }
+  .marquee-track:hover,
+  .marquee-track:focus-within {
+    animation-play-state: paused;
+  }
+
+  @keyframes mazin-ken-burns {
+    from {
+      transform: scale3d(1, 1, 1);
+    }
+    to {
+      transform: scale3d(1.06, 1.06, 1);
+    }
+  }
+  .hero-ken-burns {
+    animation: mazin-ken-burns 14s var(--ease-editorial) infinite alternate;
+    will-change: transform;
+  }
+
+  .press-scale {
+    transition: transform var(--dur-fast) var(--ease-editorial);
+  }
+  .press-scale:active {
+    transform: scale3d(0.98, 0.98, 1);
+  }
+
+  .link-underline {
+    position: relative;
+  }
+  .link-underline::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: -2px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right center;
+    transition: transform var(--dur-fast) var(--ease-editorial);
+  }
+  .link-underline:hover::after,
+  .link-underline:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  .page-enter-active {
+    transition:
+      opacity var(--dur-fast) var(--ease-editorial),
+      transform var(--dur-fast) var(--ease-editorial);
+  }
+  .page-leave-active {
+    transition:
+      opacity 180ms var(--ease-exit),
+      transform 180ms var(--ease-exit);
+  }
+  .page-enter-from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  .page-leave-to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
 }
 
 .hov {
@@ -166,6 +272,20 @@ input:-webkit-autofill:active {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+    }
+    .reveal.reveal-ready {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .marquee-track,
+    .hero-ken-burns {
+      animation: none !important;
+      transform: none !important;
+    }
+    .page-enter-from,
+    .page-leave-to {
+      opacity: 1 !important;
+      transform: none !important;
     }
   }
 }
