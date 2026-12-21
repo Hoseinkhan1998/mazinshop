@@ -31,6 +31,8 @@ let touchStartY: number | null = null;
 
 const totalProductsCount = computed(() => productStore.products?.length || 0);
 const formattedProductCount = computed(() => formatNumber(totalProductsCount.value));
+const totalTypesCount = computed(() => typesStore.types?.length || 0);
+const formattedTypesCount = computed(() => formatNumber(totalTypesCount.value));
 
 const heroSlides = computed(() => resolveHeroSlides(typesStore.types, productStore.products, failedHeroImages.value));
 const activeSlide = computed(() => heroSlides.value[currentImageIndex.value] ?? heroSlides.value[0]);
@@ -118,15 +120,12 @@ watch(
   },
 );
 
-onMounted(async () => {
+onMounted(() => {
   if (import.meta.client && window.matchMedia) {
     reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     prefersReducedMotion.value = reducedMotionQuery.matches;
     reducedMotionQuery.addEventListener("change", onReducedMotionChange);
   }
-
-  if (!typesStore.types.length) await typesStore.fetchTypes();
-  if (!productStore.products.length) await productStore.fetchProducts();
 
   startAutoPlay();
 });
@@ -142,31 +141,37 @@ onUnmounted(() => {
     <!-- Hero Section -->
     <section
       aria-label="معرفی فروشگاه مزین شاپ"
-      class="relative flex min-h-[400px] w-full items-center overflow-hidden bg-brand-900 sm:min-h-[440px] lg:min-h-[520px] xl:min-h-[560px]"
+      class="relative flex min-h-[460px] w-full items-center overflow-hidden bg-brand-900 sm:min-h-[520px] lg:min-h-[580px] xl:min-h-[620px]"
       @mouseenter="handlePause"
       @mouseleave="handleResume"
       @focusin="handlePause"
       @focusout="handleResume"
       @touchstart.passive="onHeroTouchStart"
       @touchend.passive="onHeroTouchEnd">
-      <!-- Real background <img> so broken URLs cleanly fall back -->
-      <img
+      <!-- Real background image with eager LCP priority + subtle ambient drift -->
+      <UiSmartImage
         :key="activeSlide?.id ?? 'default'"
         :src="activeSlide?.image || HERO_DEFAULT_IMAGE"
         :alt="activeSlide?.title || 'مزین شاپ'"
-        class="hero-bg-img absolute inset-0 h-full w-full object-cover"
-        @error="markHeroImageFailed(activeSlide?.image)" />
+        :fallback="HERO_DEFAULT_IMAGE"
+        priority="high"
+        class="hero-ken-burns absolute inset-0 h-full w-full"
+        img-class="h-full w-full object-cover" />
 
       <!-- Warm dark scrim for strong text contrast -->
       <div
         aria-hidden="true"
-        class="absolute inset-0 bg-gradient-to-l from-brand-900/90 via-brand-900/65 to-brand-900/30"></div>
+        class="absolute inset-0 bg-gradient-to-l from-brand-900/92 via-brand-900/60 to-brand-900/18"></div>
 
       <!-- Content -->
       <div class="page-container relative z-10 w-full py-12 sm:py-16 lg:py-20">
         <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           <div class="min-w-0 text-[#fff] lg:col-span-8">
-            <h1 class="text-2xl font-black leading-heading sm:text-4xl lg:text-5xl">
+            <span class="inline-flex items-center rounded-full border border-[#fff]/25 bg-brand-900/45 px-3.5 py-1 text-xs font-bold text-brand-100 backdrop-blur-sm">
+              مجموعه منتخب دکوراسیون خانه
+            </span>
+
+            <h1 class="mt-4 text-2xl font-black leading-heading sm:text-4xl lg:text-5xl">
               {{ activeSlide?.title }}
             </h1>
             <p class="mt-4 max-w-xl text-sm leading-body text-brand-50/90 sm:text-base">
@@ -176,17 +181,28 @@ onUnmounted(() => {
             <div class="mt-6 flex flex-wrap items-center gap-3">
               <NuxtLink
                 :to="activeSlide?.ctaTo || '/products'"
-                class="inline-flex h-12 items-center gap-2 rounded-full bg-[#fff] px-6 text-sm font-bold text-brand-900 shadow-overlay transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
+                class="press-scale inline-flex h-12 items-center gap-2 rounded-full bg-[#fff] px-6 text-sm font-bold text-brand-900 shadow-overlay transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
                 <span>همین حالا خرید کنید</span>
                 <v-icon icon="mdi-arrow-left" size="20" aria-hidden="true" />
               </NuxtLink>
+
+              <NuxtLink
+                to="/products?discounted=1"
+                class="press-scale inline-flex h-12 items-center gap-2 rounded-full border border-[#fff]/35 bg-brand-900/45 px-6 text-sm font-bold text-[#fff] backdrop-blur-md transition-colors hover:bg-[#fff]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
+                <span>پیشنهادهای تخفیفی</span>
+              </NuxtLink>
             </div>
 
-            <div v-if="totalProductsCount > 0" class="mt-8 flex items-center gap-4 border-s-2 border-brand-400 ps-4">
-              <div>
-                <div class="text-2xl font-black text-[#fff]">{{ formattedProductCount }}</div>
+            <div class="mt-8 flex flex-wrap items-center gap-5 border-s-2 border-brand-400 ps-4">
+              <div v-if="totalProductsCount > 0">
+                <div class="text-xl font-black text-[#fff] tabular-nums sm:text-2xl">{{ formattedProductCount }}</div>
                 <div class="text-xs font-bold text-brand-100/90">تنوع کالا</div>
               </div>
+              <div v-if="totalTypesCount > 0">
+                <div class="text-xl font-black text-[#fff] tabular-nums sm:text-2xl">{{ formattedTypesCount }}</div>
+                <div class="text-xs font-bold text-brand-100/90">دسته‌بندی فعال</div>
+              </div>
+              <div class="text-xs font-bold text-brand-100/90">ارسال ایمن به سراسر کشور</div>
             </div>
           </div>
 
@@ -273,8 +289,14 @@ onUnmounted(() => {
       </div>
     </section>
 
+    <!-- Editorial Marquee Ribbon -->
+    <HomePageMarquee />
+
     <!-- Product Categories Section -->
     <HomePageCategories />
+
+    <!-- Featured Editor's Spotlight -->
+    <HomePageSpotlight />
 
     <!-- Discounted Products Section -->
     <HomePageDiscounted />
