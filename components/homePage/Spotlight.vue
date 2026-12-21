@@ -77,7 +77,7 @@ const imageSrc = computed(() => resolveSafeImage(item.value?.image, TYPE_DEFAULT
             :alt="item.title"
             :fallback="TYPE_DEFAULT_IMAGE"
             priority="auto"
-            aspect-class="aspect-[4/3] lg:aspect-square"
+            aspect-class="aspect-square"
             class="w-full" />
 
           <span

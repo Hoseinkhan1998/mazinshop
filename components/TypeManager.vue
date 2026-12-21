@@ -230,26 +230,30 @@ const openFilePicker = () => {
   fileInputRef.value?.click();
 };
 
-const onFilePicked = async (e: Event) => {
+const pendingCategoryFile = ref<File | null>(null);
+const categoryCropDialogOpen = ref(false);
+
+const onFilePicked = (e: Event) => {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0] || null;
   if (!file) return;
+  pendingCategoryFile.value = file;
+  categoryCropDialogOpen.value = true;
+  input.value = "";
+};
 
-  const err = await validateSquareImage(file);
-  if (err) {
-    showToast(err, "error");
-    input.value = ""; // ریست انتخاب
-    return;
-  }
-
+const onCategoryImageCropped = (croppedFile: File) => {
   if (pickedImagePreviewUrl.value) {
     URL.revokeObjectURL(pickedImagePreviewUrl.value);
   }
-
-  pickedImageFile.value = file;
-  pickedImagePreviewUrl.value = URL.createObjectURL(file);
-
+  pickedImageFile.value = croppedFile;
+  pickedImagePreviewUrl.value = URL.createObjectURL(croppedFile);
   imageClearedByUser.value = false;
+  pendingCategoryFile.value = null;
+};
+
+const onCategoryCropCancel = () => {
+  pendingCategoryFile.value = null;
 };
 
 const clearSelectedImage = () => {
@@ -617,5 +621,12 @@ const removeHeroImage = () => {
       tone="warning"
       :loading="editLoading"
       @confirm="confirmEdit" />
+
+    <AdminImageCropperDialog
+      v-model="categoryCropDialogOpen"
+      :file="pendingCategoryFile"
+      preset="category"
+      @cropped="onCategoryImageCropped"
+      @cancel="onCategoryCropCancel" />
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watchEffect, onMounted } from "vue";
+import { ref, computed, watchEffect, onMounted, nextTick } from "vue";
 import { useProductStore } from "~/stores/products";
 import { useTypesStore } from "~/stores/types";
 import type { Product, NewProduct } from "~/types/Product";
@@ -27,6 +27,36 @@ const form = ref<{ title: string; description: string; type_id: number | null }>
 });
 
 const fileInput = ref<HTMLInputElement | null>(null);
+const cropQueue = ref<File[]>([]);
+const activeCropFile = ref<File | null>(null);
+const cropDialogOpen = ref(false);
+
+function openNextCrop() {
+  const next = cropQueue.value.shift() || null;
+  if (!next) {
+    activeCropFile.value = null;
+    cropDialogOpen.value = false;
+    return;
+  }
+  activeCropFile.value = next;
+  void nextTick(() => {
+    cropDialogOpen.value = true;
+  });
+}
+
+function onProductImageCropped(croppedFile: File) {
+  newFiles.value.push(croppedFile);
+  previewUrls.value.push({
+    url: URL.createObjectURL(croppedFile),
+    isNew: true,
+    file: croppedFile,
+  });
+  openNextCrop();
+}
+
+function onProductCropCancel() {
+  openNextCrop();
+}
 
 onMounted(() => {
   if (typesStore.types.length === 0) {
@@ -48,21 +78,16 @@ const handleFileChange = (event: Event) => {
   const target = event.target as HTMLInputElement;
   const files = Array.from(target.files || []);
   if (!files.length) return;
-  if (previewUrls.value.length + files.length > 8) {
+  if (previewUrls.value.length + cropQueue.value.length + files.length > 8) {
     showToast("شما حداکثر می‌توانید ۸ تصویر انتخاب کنید.", "error");
+    if (fileInput.value) fileInput.value.value = "";
     return;
   }
   for (const file of files) {
-    if (file.size > 300 * 1024) {
-      showToast(`حجم فایل "${file.name}" بیشتر از 300 کیلوبایت است.`, "error");
-      continue;
-    }
-    newFiles.value.push(file);
-    previewUrls.value.push({
-      url: URL.createObjectURL(file),
-      isNew: true,
-      file: file,
-    });
+    cropQueue.value.push(file);
+  }
+  if (!cropDialogOpen.value) {
+    openNextCrop();
   }
   if (fileInput.value) fileInput.value.value = "";
 };
@@ -194,5 +219,12 @@ const handleSubmit = async () => {
         </v-btn>
       </div>
     </form>
+
+    <AdminImageCropperDialog
+      v-model="cropDialogOpen"
+      :file="activeCropFile"
+      preset="product"
+      @cropped="onProductImageCropped"
+      @cancel="onProductCropCancel" />
   </div>
 </template>

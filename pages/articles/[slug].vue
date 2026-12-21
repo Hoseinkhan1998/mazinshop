@@ -69,7 +69,7 @@ useHead(() => ({
     <div v-if="pending || store.loading" class="mx-auto max-w-4xl" aria-busy="true" aria-label="در حال بارگذاری مقاله">
       <div class="mb-6 h-5 w-48 animate-pulse rounded bg-stone-200 motion-reduce:animate-none"></div>
       <div class="overflow-hidden rounded-panel border-[1px] border-brand-200 bg-[#fff] shadow-resting">
-        <div class="aspect-[16/9] w-full animate-pulse bg-stone-200 motion-reduce:animate-none"></div>
+        <div class="aspect-[16/10] w-full animate-pulse bg-brand-100/80 motion-reduce:animate-none"></div>
         <div class="flex flex-col gap-4 p-5 sm:p-8">
           <div class="h-8 w-3/4 animate-pulse rounded bg-stone-200 motion-reduce:animate-none"></div>
           <div class="h-4 w-full animate-pulse rounded bg-stone-200 motion-reduce:animate-none"></div>
@@ -111,7 +111,7 @@ useHead(() => ({
 
       <article class="overflow-hidden rounded-panel border-[1px] border-brand-200 bg-[#fff] shadow-resting">
         <!-- Cover image separated from title so 360px never clips headlines -->
-        <div class="aspect-[16/9] w-full overflow-hidden bg-stone-100 sm:aspect-[21/9]">
+        <div class="aspect-[16/10] w-full overflow-hidden bg-brand-100/70">
           <img
             :src="coverImage"
             :alt="article.image_alt || article.title"

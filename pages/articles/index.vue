@@ -52,7 +52,7 @@ const markImageFailed = (url: string | null | undefined) => {
       aria-busy="true"
       aria-label="در حال بارگذاری مقالات">
       <div v-for="n in 3" :key="n" class="overflow-hidden rounded-card border-[1px] border-brand-200 bg-[#fff] shadow-resting">
-        <div class="aspect-[16/9] w-full animate-pulse bg-stone-200 motion-reduce:animate-none"></div>
+        <div class="aspect-[16/10] w-full animate-pulse bg-brand-100/80 motion-reduce:animate-none"></div>
         <div class="flex flex-col gap-3 p-5">
           <div class="h-5 w-4/5 animate-pulse rounded bg-stone-200 motion-reduce:animate-none"></div>
           <div class="h-4 w-full animate-pulse rounded bg-stone-200 motion-reduce:animate-none"></div>
@@ -87,10 +87,10 @@ const markImageFailed = (url: string | null | undefined) => {
       <article
         v-for="article in store.articles"
         :key="article.id"
-        class="group flex h-full flex-col overflow-hidden rounded-card border-[1px] border-brand-200 bg-[#fff] shadow-resting transition-shadow duration-300 hover:shadow-hover motion-reduce:transition-none">
+        class="group flex h-full flex-col overflow-hidden rounded-card border-[1px] border-brand-200 bg-[#fff] shadow-resting transition-colors duration-300 hover:border-brand-400 motion-reduce:transition-none">
         <NuxtLink
           :to="`/articles/${article.slug}`"
-          class="block aspect-[16/9] overflow-hidden bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary">
+          class="block aspect-[16/10] overflow-hidden bg-brand-100/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary">
           <img
             :src="getCoverImage(article.image_url)"
             :alt="article.image_alt || article.title"

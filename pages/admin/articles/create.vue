@@ -55,13 +55,27 @@ const triggerFilePick = () => {
   fileInputRef.value?.click();
 };
 
+const pendingArticleFile = ref<File | null>(null);
+const articleCropDialogOpen = ref(false);
+
 const handleFileChange = (e: Event) => {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
+  pendingArticleFile.value = file;
+  articleCropDialogOpen.value = true;
+  input.value = "";
+};
+
+const onArticleImageCropped = (croppedFile: File) => {
   if (previewImage.value) URL.revokeObjectURL(previewImage.value);
-  imageFile.value = file;
-  previewImage.value = URL.createObjectURL(file);
+  imageFile.value = croppedFile;
+  previewImage.value = URL.createObjectURL(croppedFile);
+  pendingArticleFile.value = null;
+};
+
+const onArticleCropCancel = () => {
+  pendingArticleFile.value = null;
 };
 
 const removeImage = () => {
@@ -216,5 +230,12 @@ const submitArticle = async () => {
         </div>
       </form>
     </div>
+
+    <AdminImageCropperDialog
+      v-model="articleCropDialogOpen"
+      :file="pendingArticleFile"
+      preset="article"
+      @cropped="onArticleImageCropped"
+      @cancel="onArticleCropCancel" />
   </div>
 </template>
