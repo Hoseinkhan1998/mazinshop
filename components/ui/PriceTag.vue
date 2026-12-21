@@ -37,11 +37,11 @@ const showBadge = computed(() => props.showPercent && props.percent > 0);
     <span v-if="outOfStock" class="font-bold text-stone-500" :class="classes.price">ناموجود</span>
     <template v-else>
       <div v-if="showOriginal || showBadge" class="flex flex-wrap items-center justify-end gap-2">
-        <span v-if="showBadge" class="rounded-full bg-error px-2 text-xs font-bold leading-5">٪{{ formatNumber(percent) }}<span class="sr-only"> تخفیف</span></span>
-        <del v-if="showOriginal" class="text-stone-500" :class="classes.original"><span class="sr-only">قیمت قبل: </span>{{ formatNumber(originalPrice) }}</del>
+        <span v-if="showBadge" class="rounded-full bg-error px-2 text-xs font-bold leading-5 text-[#fff] tabular-nums">٪{{ formatNumber(percent) }}<span class="sr-only"> تخفیف</span></span>
+        <del v-if="showOriginal" class="text-stone-500 tabular-nums" :class="classes.original"><span class="sr-only">قیمت قبل: </span>{{ formatNumber(originalPrice) }}</del>
       </div>
       <!-- the number never breaks between digits; only the unit may wrap -->
-      <span class="max-w-full text-end font-black text-primary" :class="priceClass"><span class="whitespace-nowrap">{{ priceText }}</span> <span class="text-xs font-bold">تومان</span></span>
+      <span class="max-w-full text-end font-black text-primary tabular-nums" :class="priceClass"><span class="whitespace-nowrap">{{ priceText }}</span> <span class="text-xs font-bold">تومان</span></span>
     </template>
   </div>
 </template>
