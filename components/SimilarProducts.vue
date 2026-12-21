@@ -143,7 +143,7 @@ onMounted(async () => {
     v-if="loadingSimilar || similarProducts.length > 0"
     aria-labelledby="similar-products-heading"
     class="mt-10 border-t border-brand-200/70 pt-8">
-    <div class="mb-4 flex items-center gap-2">
+    <div v-reveal class="mb-4 flex items-center gap-2">
       <v-icon icon="mdi-sparkles" color="primary" size="24" aria-hidden="true" />
       <h2 id="similar-products-heading" class="section-title text-stone-800">محصولات مشابه</h2>
     </div>
@@ -159,9 +159,9 @@ onMounted(async () => {
     <v-slide-group
       v-else
       :show-arrows="$vuetify.display.smAndUp"
-      class="similar-slide-group py-1">
+      class="similar-slide-group py-3">
       <v-slide-group-item v-for="p in similarProducts" :key="p.id">
-        <div class="w-44 shrink-0 sm:w-52 md:w-56 lg:w-60 me-3 sm:me-4 py-1">
+        <div class="w-44 shrink-0 sm:w-52 md:w-56 lg:w-60 me-3 sm:me-4 py-2">
           <ProductCard
             :product="p"
             :category-name="p.type_id ? categoryNameMap.get(Number(p.type_id)) : undefined" />

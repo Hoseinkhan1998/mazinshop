@@ -7,6 +7,7 @@ import type { Product } from "~/types/Product";
 import { useTypesStore } from "~/stores/types";
 import { useListingResource } from "~/composables/useListingResource";
 import { formatNumber, formatToman } from "~/utils/format";
+import { getStaggerDelayMs } from "~/utils/motion";
 import { matchesProductSearch } from "~/utils/productSearch";
 import {
   changeListingCategory, emptyRefinements, listingDraft, listingQuery, listingStatsQuery, parseListingQuery, setAttributeFilter,
@@ -184,7 +185,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-container">
-    <div class="mb-4">
+    <div v-reveal class="mb-4">
       <h1 ref="pageHeading" class="page-title wrap-anywhere text-brand-900 focus-visible:outline-2 focus-visible:outline-primary" tabindex="-1">{{ heading }}</h1>
       <p v-if="contextDescription" class="mt-1 wrap-anywhere text-sm text-stone-700">{{ contextDescription }}</p>
     </div>
@@ -216,20 +217,20 @@ onBeforeUnmount(() => {
       <section class="min-w-0" aria-labelledby="listed-products">
         <h2 id="listed-products" class="sr-only">محصولات نمایش داده شده</h2>
         <div class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-2">
-          <button ref="filterTrigger" type="button" class="listing-chip listing-trigger gap-2 border-brand-300 bg-brand-50 font-bold text-brand-900" aria-haspopup="dialog" :aria-expanded="filtersOpen" @click="openFilters">
+          <button ref="filterTrigger" type="button" class="listing-chip listing-trigger press-scale gap-2 border-brand-300 bg-brand-50 font-bold text-brand-900" aria-haspopup="dialog" :aria-expanded="filtersOpen" @click="openFilters">
             <v-icon icon="mdi-tune-variant" size="20" aria-hidden="true" />
             <span>فیلتر و مرتب‌سازی</span>
-            <span v-if="chips.length" class="text-xs">({{ formatNumber(chips.length) }})</span>
+            <span v-if="chips.length" class="text-xs tabular-nums">({{ formatNumber(chips.length) }})</span>
           </button>
-          <p role="status" aria-live="polite" class="text-sm text-stone-700">{{ summary }}</p>
+          <p role="status" aria-live="polite" class="text-sm text-stone-700 tabular-nums">{{ summary }}</p>
         </div>
 
         <div v-if="hasRefinements" class="mb-3 flex flex-wrap items-center gap-2" aria-label="فیلترهای اعمال‌شده">
-          <button v-for="chip in chips" :key="chip.key" type="button" :aria-label="'حذف فیلتر ' + chip.label" class="listing-chip gap-1 border-brand-300 bg-brand-50 text-brand-900" @click="chip.remove">
+          <button v-for="chip in chips" :key="chip.key" type="button" :aria-label="'حذف فیلتر ' + chip.label" class="listing-chip press-scale gap-1 border-brand-300 bg-brand-50 text-brand-900" @click="chip.remove">
             <span class="wrap-anywhere">{{ chip.label }}</span>
             <v-icon icon="mdi-close" class="shrink-0" size="18" aria-hidden="true" />
           </button>
-          <button type="button" class="listing-chip border-transparent text-primary underline underline-offset-4" @click="apply(emptyRefinements())">پاک‌کردن فیلترها و مرتب‌سازی</button>
+          <button type="button" class="listing-chip press-scale border-transparent text-primary underline underline-offset-4" @click="apply(emptyRefinements())">پاک‌کردن فیلترها و مرتب‌سازی</button>
         </div>
 
         <p v-if="noMatches && !loading" class="mb-3 rounded-input border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-stone-700">محصولی مطابق جست‌وجوی شما پیدا نشد. پیشنهادهای فروشگاه در ادامه نمایش داده شده‌اند.</p>
@@ -239,12 +240,17 @@ onBeforeUnmount(() => {
             <ProductCardSkeleton v-for="item in 8" :key="item" :with-category="!applied.type || Boolean(applied.search)" />
           </template>
           <template v-else>
-            <ProductCard
-              v-for="product in products"
+            <div
+              v-for="(product, index) in products"
               :key="product.id"
-              :product="product"
-              :category-name="!applied.type || applied.search ? typeNames.get(product.type_id) : undefined"
-              :recommendation="Boolean(applied.search) && !matchesProductSearch(product, applied.search)" />
+              v-reveal="{ delay: getStaggerDelayMs(index, 45, 270) }"
+              class="h-full">
+              <ProductCard
+                :product="product"
+                :priority="index < 4 ? 'high' : 'auto'"
+                :category-name="!applied.type || applied.search ? typeNames.get(product.type_id) : undefined"
+                :recommendation="Boolean(applied.search) && !matchesProductSearch(product, applied.search)" />
+            </div>
           </template>
         </div>
         <UiEmptyState v-else-if="listingStatus === 'error'" title="محصولات بارگذاری نشدند" description="لطفاً دوباره تلاش کنید." icon="mdi-alert-circle-outline" action-label="تلاش دوباره" @action="loadProducts(productsKey, true)" />

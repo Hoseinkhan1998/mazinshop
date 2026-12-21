@@ -694,12 +694,17 @@ async function confirmDeleteComment() {
                 class="block h-full w-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
                 :aria-label="`بزرگ‌نمایی تصویر ${formatNumber(selectedImageIndex + 1)} از ${formatNumber(galleryImages.length)} ${product.title}`"
                 @click="openFullscreenGallery">
-                <img
-                  :src="activeImageUrl"
-                  :alt="`${product.title} — تصویر ${formatNumber(selectedImageIndex + 1)}`"
-                  class="h-full w-full object-cover transition-transform duration-300 motion-reduce:transition-none"
-                  :class="{ 'grayscale opacity-[0.7]': !hasVariants || isOutOfStock }"
-                  @error="handleImageError(selectedImageIndex)" />
+                <Transition name="detail-media" mode="out-in">
+                  <UiSmartImage
+                    :key="activeImageUrl"
+                    :src="activeImageUrl"
+                    :alt="`${product.title} — تصویر ${formatNumber(selectedImageIndex + 1)}`"
+                    fallback="/images/type-default.jpg"
+                    priority="high"
+                    :grayscale="!hasVariants || isOutOfStock"
+                    class="h-full w-full"
+                    :img-class="!hasVariants || isOutOfStock ? 'opacity-[0.7]' : ''" />
+                </Transition>
               </button>
 
               <!-- Discount badge -->
@@ -737,7 +742,7 @@ async function confirmDeleteComment() {
                 v-for="(imgUrl, index) in galleryImages"
                 :key="`${index}-${imgUrl}`"
                 type="button"
-                class="relative h-16 w-16 overflow-hidden rounded-input border-[2px] bg-stone-100 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+                class="press-scale relative h-16 w-16 overflow-hidden rounded-input border-[2px] bg-stone-100 cursor-pointer transition-[border-color,opacity,transform] duration-[var(--dur-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
                 :class="selectedImageIndex === index ? 'border-primary shadow-resting' : 'border-brand-200 opacity-75 hover:opacity-100'"
                 :aria-label="`نمایش تصویر ${formatNumber(index + 1)}`"
                 :aria-current="selectedImageIndex === index ? 'true' : undefined"
@@ -784,7 +789,7 @@ async function confirmDeleteComment() {
                   role="radio"
                   :aria-checked="opt.status === 'selected'"
                   :aria-label="getOptionAriaLabel(attribute.name, opt.value, opt.status, opt.inStockCount)"
-                  class="flex min-h-11 min-w-14 flex-col items-center justify-center rounded-control border-[1px] px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+                  class="press-scale flex min-h-11 min-w-14 flex-col items-center justify-center rounded-control border-[1px] px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
                   :class="getOptionClasses(opt.status, opt.inStockCount)"
                   @click="selectOption(attribute.name, opt.value)">
                   <span>{{ opt.value }}</span>
@@ -812,7 +817,7 @@ async function confirmDeleteComment() {
           </section>
 
           <!-- Fixed Specifications -->
-          <section v-if="categorized.fixed.length > 0" id="specifications" style="scroll-margin-top: calc(var(--header-height) + 1rem)" aria-labelledby="specs-heading">
+          <section v-if="categorized.fixed.length > 0" id="specifications" v-reveal style="scroll-margin-top: calc(var(--header-height) + 1rem)" aria-labelledby="specs-heading">
             <h2 id="specs-heading" class="mb-3 text-base font-bold text-stone-800">مشخصات</h2>
             <dl class="divide-y divide-brand-200/70 rounded-card border-[1px] border-brand-200 bg-[#fff] px-4">
               <div v-for="attr in categorized.fixed" :key="attr.name" class="grid grid-cols-12 gap-2 py-3 text-sm">
@@ -867,16 +872,20 @@ async function confirmDeleteComment() {
 
             <!-- Price display -->
             <div class="flex items-end justify-end">
-              <UiPriceTag
-                v-if="hasVariants && !isInvalidCombination && !isIncompleteSelection && currentPrice !== null"
-                :price="currentPrice"
-                :original-price="selectedOriginalPrice"
-                :percent="selectedDiscountPercent"
-                :out-of-stock="isOutOfStock"
-                size="lg" />
-              <p v-else-if="isInvalidCombination" class="text-base font-bold text-error">ترکیب ناموجود</p>
-              <p v-else-if="isIncompleteSelection" class="text-sm font-bold text-stone-600">برای دیدن قیمت، گزینه‌ها را انتخاب کنید</p>
-              <UiPriceTag v-else :price="0" out-of-stock size="lg" />
+              <Transition name="detail-price" mode="out-in">
+                <div :key="selectedVariant?.id ?? 'none'" class="flex w-full items-end justify-end">
+                  <UiPriceTag
+                    v-if="hasVariants && !isInvalidCombination && !isIncompleteSelection && currentPrice !== null"
+                    :price="currentPrice"
+                    :original-price="selectedOriginalPrice"
+                    :percent="selectedDiscountPercent"
+                    :out-of-stock="isOutOfStock"
+                    size="lg" />
+                  <p v-else-if="isInvalidCombination" class="text-base font-bold text-error">ترکیب ناموجود</p>
+                  <p v-else-if="isIncompleteSelection" class="text-sm font-bold text-stone-600">برای دیدن قیمت، گزینه‌ها را انتخاب کنید</p>
+                  <UiPriceTag v-else :price="0" out-of-stock size="lg" />
+                </div>
+              </Transition>
             </div>
 
             <!-- Out-of-stock notice + recovery -->
@@ -907,7 +916,7 @@ async function confirmDeleteComment() {
                 variant="flat"
                 height="48"
                 block
-                class="font-bold"
+                class="press-scale font-bold"
                 :loading="addingToCart"
                 :disabled="isPrimaryCtaDisabled"
                 @click="handleAddToCart">
@@ -936,7 +945,7 @@ async function confirmDeleteComment() {
       <SimilarProducts v-if="product" :product="product" />
 
       <!-- Description -->
-      <section id="description" style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-10 border-t border-brand-200/70 pt-8" aria-labelledby="desc-heading">
+      <section id="description" v-reveal style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-10 border-t border-brand-200/70 pt-8" aria-labelledby="desc-heading">
         <h2 id="desc-heading" class="section-title mb-4 flex items-center gap-2 text-stone-800">
           <v-icon icon="mdi-text-box-outline" color="primary" size="24" aria-hidden="true" />
           توضیحات محصول
@@ -947,7 +956,7 @@ async function confirmDeleteComment() {
       </section>
 
       <!-- Comments -->
-      <section id="comments" style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-10 border-t border-brand-200/70 pt-8" aria-labelledby="comments-heading">
+      <section id="comments" v-reveal style="scroll-margin-top: calc(var(--header-height) + 1rem)" class="mt-10 border-t border-brand-200/70 pt-8" aria-labelledby="comments-heading">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 id="comments-heading" class="section-title flex items-center gap-2 text-stone-800">
             <v-icon icon="mdi-message-text-outline" color="primary" size="24" aria-hidden="true" />
@@ -1175,7 +1184,7 @@ async function confirmDeleteComment() {
             color="primary"
             variant="flat"
             height="44"
-            class="min-w-36 shrink-0 font-bold"
+            class="press-scale min-w-36 shrink-0 font-bold"
             :loading="addingToCart"
             :disabled="!addedToCart && hasVariants && isOutOfStock && !isInvalidCombination && !isIncompleteSelection"
             @click="handleMobileBarAction">
@@ -1268,5 +1277,51 @@ async function confirmDeleteComment() {
 <style scoped>
 .mobile-buy-bar {
   padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+
+.detail-media-enter-active,
+.detail-media-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-editorial),
+    transform var(--dur-fast) var(--ease-editorial);
+}
+.detail-media-enter-from {
+  opacity: 0;
+  transform: scale3d(0.985, 0.985, 1);
+}
+.detail-media-leave-to {
+  opacity: 0;
+  transform: scale3d(1.01, 1.01, 1);
+}
+
+.detail-price-enter-active,
+.detail-price-leave-active {
+  transition:
+    opacity 180ms var(--ease-editorial),
+    transform 180ms var(--ease-editorial);
+}
+.detail-price-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+}
+.detail-price-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-media-enter-active,
+  .detail-media-leave-active,
+  .detail-price-enter-active,
+  .detail-price-leave-active {
+    transition: none;
+  }
+  .detail-media-enter-from,
+  .detail-media-leave-to,
+  .detail-price-enter-from,
+  .detail-price-leave-to {
+    opacity: 1;
+    transform: none;
+  }
 }
 </style>
