@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+
+interface Props {
+  src?: string | null;
+  alt: string;
+  fallback?: string;
+  priority?: "high" | "auto" | "low";
+  aspectClass?: string;
+  imgClass?: string;
+  roundedClass?: string;
+  draggable?: boolean;
+  grayscale?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  src: null,
+  fallback: "/images/type-default.jpg",
+  priority: "auto",
+  aspectClass: "",
+  imgClass: "",
+  roundedClass: "",
+  draggable: false,
+  grayscale: false,
+});
+
+const imgRef = ref<HTMLImageElement | null>(null);
+const loaded = ref(props.priority === "high");
+const hasErrored = ref(false);
+const fallbackErrored = ref(false);
+
+const resolvedSrc = computed(() => {
+  if (hasErrored.value || !props.src) {
+    return props.fallback;
+  }
+  return props.src;
+});
+
+const isHighPriority = computed(() => props.priority === "high");
+
+function syncFromDom() {
+  const el = imgRef.value;
+  if (!el) return;
+  if (el.complete) {
+    if (el.naturalWidth > 0) {
+      loaded.value = true;
+    } else if (!hasErrored.value && resolvedSrc.value !== props.fallback) {
+      hasErrored.value = true;
+    } else {
+      loaded.value = true;
+    }
+  }
+}
+
+watch(
+  () => props.src,
+  () => {
+    hasErrored.value = false;
+    fallbackErrored.value = false;
+    loaded.value = isHighPriority.value;
+    syncFromDom();
+  }
+);
+
+onMounted(() => {
+  syncFromDom();
+});
+
+function handleLoad() {
+  loaded.value = true;
+}
+
+function handleError() {
+  if (!hasErrored.value && resolvedSrc.value !== props.fallback) {
+    hasErrored.value = true;
+    return;
+  }
+  fallbackErrored.value = true;
+  loaded.value = true;
+}
+</script>
+
+<template>
+  <div class="relative overflow-hidden bg-brand-100/70" :class="[aspectClass, roundedClass]">
+    <img
+      ref="imgRef"
+      :src="resolvedSrc"
+      :alt="alt"
+      :loading="isHighPriority ? 'eager' : 'lazy'"
+      :fetchpriority="isHighPriority ? 'high' : priority"
+      :decoding="isHighPriority ? 'sync' : 'async'"
+      :draggable="draggable"
+      class="h-full w-full object-cover"
+      :class="[
+        imgClass,
+        grayscale ? 'grayscale' : '',
+        isHighPriority
+          ? 'opacity-100'
+          : ['transition-opacity duration-300 ease-out motion-reduce:transition-none motion-reduce:opacity-100', loaded ? 'opacity-100' : 'opacity-0'],
+      ]"
+      @load="handleLoad"
+      @error="handleError" />
+  </div>
+</template>
