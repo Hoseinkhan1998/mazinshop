@@ -9,13 +9,6 @@ useHead({
   title: "مزین شاپ | لوازم و متریال دکوراسیون خانه",
 });
 
-// Only truthful statements backed by existing pages
-const features = [
-  { to: "/returns", icon: "mdi-history", title: "۷ روز کاری مهلت انصراف", text: "شرایط بازگشت کالا را بخوانید" },
-  { to: "/shipping", icon: "mdi-truck-outline", title: "شیوه ارسال", text: "هزینه و زمان ارسال پیش از خرید اعلام می‌شود" },
-  { to: "/contactus", icon: "mdi-message-text-outline", title: "پاسخ‌گویی و شکایات", text: "راه‌های ارتباط با ما" },
-];
-
 const typesStore = useTypesStore();
 const productStore = useProductStore();
 
@@ -301,74 +294,16 @@ onUnmounted(() => {
     <!-- Discounted Products Section -->
     <HomePageDiscounted />
 
-    <!-- Promotional Cards Section -->
-    <section class="page-container py-6 sm:py-10" aria-label="پیشنهادهای چیدمان">
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div class="group relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-panel shadow-resting sm:min-h-[300px] lg:min-h-[340px]">
-          <img
-            src="/images/promo-workspace.jpg"
-            alt="گلدان‌های رومیزی روی قفسه‌ی دفتر کار"
-            loading="lazy"
-            class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
-          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/65 to-brand-900/15"></div>
-          <div class="relative z-10 p-6 sm:p-8">
-            <span class="text-xs font-bold text-brand-200 sm:text-sm">#فضای_کاری</span>
-            <h2 class="mt-2 text-2xl font-black leading-heading text-[#fff] sm:text-3xl">
-              دفتر کار خود را<br />حرفه‌ای و خاص چیدمان کنید
-            </h2>
-            <NuxtLink
-              to="/products"
-              class="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#fff] px-5 text-sm font-bold text-brand-900 shadow-resting transition-colors hover:bg-brand-600 hover:text-[#fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
-              مشاهده محصولات
-              <v-icon icon="mdi-arrow-left" size="18" aria-hidden="true" />
-            </NuxtLink>
-          </div>
-        </div>
-
-        <div class="group relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-panel shadow-resting sm:min-h-[300px] lg:min-h-[340px]">
-          <img
-            src="/images/promo-home.jpg"
-            alt="قفسه‌ی چوبی با گلدان و وسایل تزیینی در خانه"
-            loading="lazy"
-            class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
-          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/65 to-brand-900/15"></div>
-          <div class="relative z-10 p-6 sm:p-8">
-            <span class="text-xs font-bold text-brand-200 sm:text-sm">#دکوراسیون_منزل</span>
-            <h2 class="mt-2 text-2xl font-black leading-heading text-[#fff] sm:text-3xl">
-              روح زندگی در<br />جزئیات طراحی داخلی خانه
-            </h2>
-            <NuxtLink
-              to="/products"
-              class="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#fff] px-5 text-sm font-bold text-brand-900 shadow-resting transition-colors hover:bg-brand-600 hover:text-[#fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff] motion-reduce:transition-none">
-              مشاهده محصولات
-              <v-icon icon="mdi-arrow-left" size="18" aria-hidden="true" />
-            </NuxtLink>
-          </div>
-        </div>
-      </div>
-    </section>
+    <!-- Editorial Bento Room-Inspiration Grid -->
+    <HomePageBentoShowcase />
 
     <!-- Most-Viewed Products Section -->
     <HomePageBestselling />
 
-    <!-- Truthful Features Strip -->
-    <section class="page-container py-6 pb-10 sm:py-10 sm:pb-12" aria-label="اطلاعات خرید از مزین شاپ">
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
-        <NuxtLink
-          v-for="feature in features"
-          :key="feature.to"
-          :to="feature.to"
-          class="group flex min-h-11 items-center gap-4 rounded-card border-[1px] border-brand-200 bg-brand-50 p-4 shadow-resting transition-shadow duration-300 hover:bg-[#fff] hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
-          <div
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-input bg-[#fff] text-brand-600 shadow-resting transition-colors group-hover:bg-brand-600 group-hover:text-[#fff] motion-reduce:transition-none">
-            <v-icon size="24" :icon="feature.icon" aria-hidden="true" />
-          </div>
-          <div class="min-w-0">
-            <h3 class="text-sm font-bold text-stone-900 sm:text-base">{{ feature.title }}</h3>
-            <p class="mt-0.5 text-xs leading-5 text-stone-600 sm:text-sm">{{ feature.text }}</p>
-          </div>
-        </NuxtLink>
-      </div>
-    </section>
+    <!-- Journal & Articles Teaser -->
+    <HomePageJournalTeaser />
+
+    <!-- Closing Editorial Trust & CTA Band -->
+    <HomePageClosingCta />
   </div>
 </template>
