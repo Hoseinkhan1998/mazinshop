@@ -44,6 +44,9 @@ export default defineNuxtConfig({
     "/information": { ssr: false },
     "/editproduct": { ssr: false },
     "/admin/**": { ssr: false },
+    "/api/home/discounted": { headers: { "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300" } },
+    "/api/products/most-viewed": { headers: { "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300" } },
+    "/api/products/stats": { headers: { "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300" } },
   },
   runtimeConfig: {
     supabaseServiceRole: process.env.SUPABASE_SERVICE_ROLE_KEY,

@@ -34,7 +34,10 @@ const organizationJsonLd = buildOrganizationJsonLd({
 const webSiteJsonLd = buildWebSiteJsonLd(business.tradeName, SITE_URL);
 
 useHead({
-  link: [{ rel: "canonical", href: buildCanonicalUrl("/") }],
+  link: [
+    { rel: "preload", as: "image", href: HERO_DEFAULT_IMAGE, fetchpriority: "high" },
+    { rel: "canonical", href: buildCanonicalUrl("/") },
+  ],
   script: [
     { type: "application/ld+json", innerHTML: JSON.stringify(organizationJsonLd) },
     { type: "application/ld+json", innerHTML: JSON.stringify(webSiteJsonLd) },

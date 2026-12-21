@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
   ARTICLE_FALLBACK_IMAGE,
-  SITE_LOGO_URL,
   isHtmlContent,
   resolveArticleImage,
   sanitizeArticleHtml,
   buildArticleJsonLd,
 } from "~/utils/articles";
+import { SITE_LOGO_URL } from "~/utils/seo";
 
 describe("isHtmlContent", () => {
   it("detects HTML vs plain text", () => {

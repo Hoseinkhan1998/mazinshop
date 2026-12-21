@@ -1,8 +1,9 @@
 // Pure helpers for article image fallback, HTML detection, basic HTML sanitization,
 // and JSON-LD generation. No Nuxt imports so every function is unit-testable.
 
+import { SITE_LOGO_URL } from "./seo";
+
 export const ARTICLE_FALLBACK_IMAGE = "/images/type-default.jpg";
-export const SITE_LOGO_URL = "https://mazzinshop.ir/images/logo.png";
 
 export function isHtmlContent(text: string | null | undefined): boolean {
   if (!text) return false;
