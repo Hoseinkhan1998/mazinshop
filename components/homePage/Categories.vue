@@ -31,6 +31,16 @@ const visibleTypes = computed(() => {
   return typesStore.types.filter((t) => (productCounts.value[t.id] ?? 0) > 0);
 });
 
+const useGridLayout = computed(() => visibleTypes.value.length <= 4);
+
+const gridColsClass = computed(() => {
+  const count = visibleTypes.value.length;
+  if (count <= 1) return "grid-cols-1 max-w-xs mx-auto";
+  if (count === 2) return "grid-cols-2 max-w-2xl mx-auto";
+  if (count === 3) return "grid-cols-2 sm:grid-cols-3";
+  return "grid-cols-2 sm:grid-cols-2 lg:grid-cols-4";
+});
+
 const isLoading = computed(() => typesStore.types.length === 0 && typesStore.typesLastFetchedAt === null);
 
 const initNav = async () => {
@@ -90,8 +100,8 @@ const categorySwiperOptions = {
         </h2>
       </div>
 
-      <!-- Desktop/tablet arrows in header row so mobile keeps full swipe width -->
-      <div v-if="visibleTypes.length > 2" class="hidden sm:flex items-center gap-2">
+      <!-- Desktop/tablet arrows in header row only when Swiper is active -->
+      <div v-if="!useGridLayout" class="hidden sm:flex items-center gap-2">
         <button
           ref="navPrevEl"
           type="button"
@@ -110,18 +120,54 @@ const categorySwiperOptions = {
     </div>
 
     <!-- Loading skeleton -->
-    <div v-if="isLoading" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-5" aria-busy="true" aria-label="در حال بارگذاری دسته‌بندی‌ها">
+    <div v-if="isLoading" class="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5" aria-busy="true" aria-label="در حال بارگذاری دسته‌بندی‌ها">
       <div
-        v-for="n in 5"
+        v-for="n in 4"
         :key="n"
         class="flex flex-col items-center rounded-t-full rounded-b-[16px] border border-brand-200/70 bg-brand-50 p-2 pb-4"
-        :class="{ 'hidden sm:flex': n > 2, 'hidden lg:flex': n > 3 }">
+        :class="{ 'hidden sm:flex': n > 2, 'hidden lg:flex': n > 2 }">
         <div class="aspect-square w-full animate-pulse rounded-t-full rounded-b-[10px] bg-brand-100/80 motion-reduce:animate-none"></div>
         <div class="mt-3 h-4 w-20 animate-pulse rounded bg-brand-100/80 motion-reduce:animate-none"></div>
       </div>
     </div>
 
-    <!-- Categories Swiper -->
+    <!-- Balanced CSS Grid when <= 4 categories (no empty desktop slot) -->
+    <div v-else-if="useGridLayout" class="grid gap-3 sm:gap-4 lg:gap-5" :class="gridColsClass" dir="rtl">
+      <NuxtLink
+        v-for="t in visibleTypes"
+        :key="t.id"
+        :to="`/products?type=${t.id}`"
+        class="group press-scale flex min-h-11 w-full flex-col overflow-hidden rounded-t-full rounded-b-[16px] border border-brand-200/70 bg-brand-50 p-2 pb-3 text-center shadow-resting transition-[transform,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-1 hover:border-brand-400 hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+        <div class="aspect-square w-full overflow-hidden rounded-t-full rounded-b-[10px] bg-brand-100/70">
+          <UiSmartImage
+            :src="(t as any).image_url ?? null"
+            :alt="t.typename"
+            :fallback="TYPE_DEFAULT_IMAGE"
+            priority="auto"
+            class="h-full w-full"
+            img-class="transition-transform duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+        </div>
+
+        <div class="mt-3 flex items-center justify-center gap-1 px-1">
+          <span class="truncate text-xs font-bold leading-5 text-stone-800 transition-colors group-hover:text-brand-700 sm:text-sm">
+            {{ t.typename }}
+          </span>
+          <v-icon
+            icon="mdi-arrow-left"
+            size="14"
+            aria-hidden="true"
+            class="shrink-0 text-brand-500 transition-transform duration-[var(--dur-fast)] group-hover:-translate-x-0.5 motion-reduce:transition-none" />
+        </div>
+
+        <span
+          v-if="hasProductsLoaded && (productCounts[t.id] ?? 0) > 0"
+          class="mt-0.5 text-xs font-medium text-stone-500 tabular-nums">
+          {{ formatNumber(productCounts[t.id]) }} کالا
+        </span>
+      </NuxtLink>
+    </div>
+
+    <!-- Categories Swiper for > 4 items -->
     <div v-else class="select-none" dir="rtl">
       <Swiper v-bind="categorySwiperOptions" :modules="modules" @swiper="setCategoriesSwiper">
         <SwiperSlide v-for="t in visibleTypes" :key="t.id">
