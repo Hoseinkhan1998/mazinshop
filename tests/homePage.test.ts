@@ -6,6 +6,8 @@ import {
   resolveHeroSlides,
   getDiscountLowStockText,
   mapDiscountItemToProductCard,
+  pickSpotlightProduct,
+  getCategoryProductCounts,
   type HomeTypeItem,
 } from "~/utils/homePage";
 import { getCardPrice } from "~/utils/pricing";
@@ -108,5 +110,24 @@ describe("mapDiscountItemToProductCard & getCardPrice parity", () => {
     expect(getDiscountLowStockText(10)).toBeUndefined();
     expect(getDiscountLowStockText(0)).toBeUndefined();
     expect(getDiscountLowStockText(5)).toBe("تنها ۵ عدد باقی مانده");
+  });
+});
+
+describe("pickSpotlightProduct & getCategoryProductCounts", () => {
+  it("picks the first in-stock discounted item and ignores out-of-stock items", () => {
+    expect(pickSpotlightProduct([])).toBeNull();
+    expect(
+      pickSpotlightProduct([
+        { id: 1, variant_id: 1, title: "ناموجود", oldPrice: 100, newPrice: 80, discountPercent: 20, inventoryno: 0 },
+        { id: 2, variant_id: 2, title: "ویژه", oldPrice: 200, newPrice: 150, discountPercent: 25, inventoryno: 4 },
+      ])?.id,
+    ).toBe(2);
+  });
+
+  it("counts products per category id safely", () => {
+    expect(getCategoryProductCounts([{ type_id: 1 }, { type_id: 2 }, { type_id: 1 }, { type_id: null }])).toEqual({
+      1: 2,
+      2: 1,
+    });
   });
 });

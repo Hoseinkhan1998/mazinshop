@@ -80,7 +80,8 @@ export function resolveHeroSlides(
 ): HeroSlide[] {
   const allTypes = Array.isArray(types) ? types : [];
   const allProducts = Array.isArray(products) ? products : [];
-  const hasProducts = (typeId: number) => allProducts.some((p) => Number(p?.type_id) === Number(typeId));
+  const hasProducts = (typeId: number) =>
+    allProducts.length === 0 || allProducts.some((p) => Number(p?.type_id) === Number(typeId));
 
   const toSlide = (t: HomeTypeItem): HeroSlide => ({
     id: t.id,
@@ -137,4 +138,33 @@ export function mapDiscountItemToProductCard(
     },
     lowStockText: getDiscountLowStockText(stock),
   };
+}
+
+export function pickSpotlightProduct(
+  items: HomeDiscountApiItem[] | null | undefined,
+): HomeDiscountApiItem | null {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const inStock = items.filter((item) => Number(item?.inventoryno ?? 0) > 0);
+  if (inStock.length === 0) return null;
+  const discounted = inStock.find(
+    (item) =>
+      Number(item.discountPercent ?? 0) > 0 &&
+      Number(item.newPrice ?? 0) > 0 &&
+      Number(item.newPrice) < Number(item.oldPrice ?? 0),
+  );
+  return discounted ?? inStock[0] ?? null;
+}
+
+export function getCategoryProductCounts(
+  products: HomeProductRef[] | null | undefined,
+): Record<number, number> {
+  const counts: Record<number, number> = {};
+  if (!Array.isArray(products)) return counts;
+  for (const product of products) {
+    const typeId = Number(product?.type_id);
+    if (Number.isFinite(typeId) && typeId > 0) {
+      counts[typeId] = (counts[typeId] ?? 0) + 1;
+    }
+  }
+  return counts;
 }
