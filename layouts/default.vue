@@ -105,6 +105,7 @@ onBeforeUnmount(() => {
     <LayoutFooter v-if="showFooter" />
 
     <ClientOnly>
+      <LayoutScrollProgress />
       <AdminActions />
       <DevSwitcher />
     </ClientOnly>

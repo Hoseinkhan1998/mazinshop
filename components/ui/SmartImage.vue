@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 interface Props {
   src?: string | null;
@@ -58,7 +58,7 @@ watch(
     hasErrored.value = false;
     fallbackErrored.value = false;
     loaded.value = isHighPriority.value;
-    syncFromDom();
+    void nextTick(syncFromDom);
   }
 );
 

@@ -8,6 +8,7 @@ export default defineNuxtConfig({
   modules: ["@nuxt/image", "@pinia/nuxt", "vuetify-nuxt-module"],
   css: ["@/assets/css/main.css"],
   app: {
+    pageTransition: { name: "page", mode: "out-in" },
     head: {
       htmlAttrs: { lang: "fa", dir: "rtl" },
       title: "مزین شاپ",
