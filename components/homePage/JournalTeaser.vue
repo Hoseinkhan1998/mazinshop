@@ -65,7 +65,7 @@ const shouldRender = computed(() => isLoading.value || (status.value === "ready"
           :key="article.id"
           v-reveal="{ delay: idx * 60 }"
           :to="`/articles/${article.slug}`"
-          class="group press-scale flex h-full flex-col overflow-hidden rounded-[20px] border border-brand-200/70 bg-[#fff] shadow-resting transition-[transform,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-1 hover:border-brand-400 hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+          class="group flex h-full flex-col overflow-hidden rounded-[20px] border border-brand-200/70 bg-[#fff] shadow-resting transition-colors duration-300 hover:border-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
           <div class="p-2 pb-0">
             <UiSmartImage
               :src="resolveArticleImage(article.image_url)"

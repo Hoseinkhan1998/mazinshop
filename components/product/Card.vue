@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Product card. The whole card is one link; keep interactive controls out of it.
+// Only the image inside animates on hover; the card shell stays completely stationary.
 import { computed, ref } from "vue";
 import { getCardPrice, type CardVariant } from "~/utils/pricing";
 import { formatNumber } from "~/utils/format";
@@ -30,33 +31,29 @@ const props = withDefaults(
 const price = computed(() => getCardPrice(props.product.product_variants));
 const outOfStock = computed(() => price.value === null || price.value.outOfStock);
 const images = computed(() => props.product.image_urls ?? []);
+const failedPrimary = ref(false);
 const failedSecondary = ref(false);
+const primarySrc = computed(() => (failedPrimary.value || !images.value[0] ? FALLBACK_IMAGE : images.value[0]));
 const secondarySrc = computed(() => (failedSecondary.value || !images.value[1] ? FALLBACK_IMAGE : images.value[1]));
 
 const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]" : "aspect-square"));
-
-const primaryImgClass = computed(() => [
-  "transition-[transform,opacity] duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
-  images.value.length > 1 ? "group-hover:opacity-0" : "",
-  outOfStock.value ? "opacity-[0.65]" : "",
-].join(" "));
 </script>
 
 <template>
   <NuxtLink
     :to="`/products/${product.id}`"
-    class="group press-scale relative flex h-full flex-col overflow-hidden rounded-[20px] border border-brand-200/70 bg-[#fff] text-stone-800 shadow-resting transition-[transform,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-1 hover:border-brand-400/90 hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    class="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-brand-200/70 bg-[#fff] text-stone-800 shadow-resting transition-colors duration-300 hover:border-brand-400/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
     <div class="p-2 pb-0">
       <figure class="relative overflow-hidden rounded-[14px] bg-brand-100/70" :class="aspectClass">
-        <UiSmartImage
-          :src="images[0] ?? null"
+        <img
+          :src="primarySrc"
           :alt="product.title"
-          :fallback="FALLBACK_IMAGE"
-          :priority="priority"
-          :grayscale="outOfStock"
-          class="h-full w-full"
-          :img-class="primaryImgClass" />
-
+          :loading="priority === 'high' ? 'eager' : 'lazy'"
+          :fetchpriority="priority"
+          decoding="async"
+          class="h-full w-full object-cover transition-[transform,opacity] duration-700 ease-in-out group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          :class="{ 'group-hover:opacity-0': images.length > 1, 'grayscale opacity-[0.6]': outOfStock }"
+          @error="failedPrimary = true" />
         <img
           v-if="images.length > 1"
           :src="secondarySrc"
@@ -64,8 +61,8 @@ const primaryImgClass = computed(() => [
           aria-hidden="true"
           loading="lazy"
           decoding="async"
-          class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-editorial)] group-hover:scale-[1.06] group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-          :class="{ 'grayscale opacity-[0.65]': outOfStock }"
+          class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-[transform,opacity] duration-500 ease-in-out group-hover:scale-110 group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          :class="{ grayscale: outOfStock }"
           @error="failedSecondary = true" />
 
         <span

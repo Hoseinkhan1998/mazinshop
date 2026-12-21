@@ -178,8 +178,8 @@ watch(() => products.value.length, reInitNav);
                 <div class="py-1" @click.capture="onSlideClickCapture">
                   <NuxtLink
                     :to="`/products/${p.id}`"
-                    class="group press-scale flex min-h-20 items-center gap-3 rounded-[18px] border border-brand-200/70 bg-[#fff] p-2.5 pe-3 transition-[transform,border-color,background-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-0.5 hover:border-brand-400 hover:bg-brand-50 hover:shadow-resting focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-                    <div class="h-16 w-16 shrink-0 overflow-hidden rounded-input bg-brand-100/70">
+                    class="group flex min-h-20 items-center gap-3 rounded-[18px] border border-brand-200/70 bg-[#fff] p-2.5 pe-3 transition-colors duration-300 hover:border-brand-400 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
+                    <div class="aspect-square h-16 w-16 shrink-0 overflow-hidden rounded-input bg-brand-100/70">
                       <UiSmartImage
                         :src="p.image || null"
                         :alt="p.title"

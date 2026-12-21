@@ -19,7 +19,8 @@
           alt="قفسه چوبی با گلدان و وسایل تزیینی در خانه"
           fallback="/images/type-default.jpg"
           priority="auto"
-          class="absolute inset-0 h-full w-full"
+          fill
+          class="h-full w-full"
           img-class="transition-transform duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
         <div
           aria-hidden="true"
@@ -50,7 +51,8 @@
           alt="گلدان‌های رومیزی روی قفسه دفتر کار"
           fallback="/images/type-default.jpg"
           priority="auto"
-          class="absolute inset-0 h-full w-full"
+          fill
+          class="h-full w-full"
           img-class="transition-transform duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
         <div
           aria-hidden="true"
@@ -106,7 +108,8 @@
             aria-hidden="true"
             fallback="/images/type-default.jpg"
             priority="low"
-            class="absolute inset-0 h-full w-full opacity-20 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+            fill
+            class="h-full w-full opacity-20 transition-transform duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.06] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
           <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-brand-100/95 via-brand-100/80 to-brand-100/70"></div>
 
           <div class="relative z-10 flex items-center justify-between gap-2">

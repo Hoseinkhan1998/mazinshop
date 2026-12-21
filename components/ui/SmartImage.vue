@@ -11,6 +11,7 @@ interface Props {
   roundedClass?: string;
   draggable?: boolean;
   grayscale?: boolean;
+  fill?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -22,6 +23,7 @@ const props = withDefaults(defineProps<Props>(), {
   roundedClass: "",
   draggable: false,
   grayscale: false,
+  fill: false,
 });
 
 const imgRef = ref<HTMLImageElement | null>(null);
@@ -81,7 +83,9 @@ function handleError() {
 </script>
 
 <template>
-  <div class="relative overflow-hidden bg-brand-100/70" :class="[aspectClass, roundedClass]">
+  <div
+    class="overflow-hidden bg-brand-100/70"
+    :class="[fill ? 'absolute inset-0' : 'relative', aspectClass, roundedClass]">
     <img
       ref="imgRef"
       :src="resolvedSrc"

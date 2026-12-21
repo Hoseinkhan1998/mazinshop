@@ -176,15 +176,16 @@ onUnmounted(() => {
       @focusout="handleResume"
       @touchstart.passive="onHeroTouchStart"
       @touchend.passive="onHeroTouchEnd">
-      <!-- Real background image with eager LCP priority + subtle ambient drift -->
-      <UiSmartImage
+      <!-- Full-bleed background <img> with eager LCP priority + subtle ambient drift -->
+      <img
         :key="activeSlide?.id ?? 'default'"
         :src="activeSlide?.image || HERO_DEFAULT_IMAGE"
         :alt="activeSlide?.title || 'مزین شاپ'"
-        :fallback="HERO_DEFAULT_IMAGE"
-        priority="high"
-        class="hero-ken-burns absolute inset-0 h-full w-full"
-        img-class="h-full w-full object-cover" />
+        loading="eager"
+        fetchpriority="high"
+        decoding="sync"
+        class="hero-ken-burns absolute inset-0 h-full w-full object-cover"
+        @error="markHeroImageFailed(activeSlide?.image)" />
 
       <!-- Warm dark scrim for strong text contrast -->
       <div
