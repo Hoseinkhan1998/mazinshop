@@ -80,7 +80,7 @@
         <NuxtLink
           v-reveal="{ delay: 120 }"
           to="/products?discounted=1"
-          class="group press-scale flex min-h-[190px] flex-col justify-between rounded-[24px] bg-brand-900 p-5 text-brand-50 shadow-resting transition-[transform,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-0.5 hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+          class="group flex min-h-[190px] flex-col justify-between rounded-[24px] bg-brand-900 p-5 text-brand-50 shadow-resting transition-colors duration-300 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
           <div class="flex items-center justify-between gap-2">
             <span class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#fff]/12 text-brand-200">
               <v-icon icon="mdi-tag-outline" size="20" aria-hidden="true" />
@@ -101,7 +101,7 @@
         <NuxtLink
           v-reveal="{ delay: 180 }"
           to="/articles"
-          class="group press-scale relative flex min-h-[190px] flex-col justify-between overflow-hidden rounded-[24px] border border-brand-200 bg-brand-100 p-5 text-brand-900 shadow-resting transition-[transform,box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+          class="group relative flex min-h-[190px] flex-col justify-between overflow-hidden rounded-[24px] border border-brand-200 bg-brand-100 p-5 text-brand-900 shadow-resting transition-colors duration-300 hover:border-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
           <UiSmartImage
             src="/images/hero-default.jpg"
             alt=""

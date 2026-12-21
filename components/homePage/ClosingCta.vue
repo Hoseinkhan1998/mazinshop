@@ -15,7 +15,7 @@ const features = [
         :key="feature.to"
         v-reveal="{ delay: idx * 60 }"
         :to="feature.to"
-        class="group press-scale flex min-h-11 items-center gap-4 rounded-[20px] border border-brand-200/70 bg-brand-50 p-4 shadow-resting transition-[transform,background-color,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-0.5 hover:border-brand-400 hover:bg-[#fff] hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+        class="group flex min-h-11 items-center gap-4 rounded-[20px] border border-brand-200/70 bg-brand-50 p-4 shadow-resting transition-colors duration-300 hover:border-brand-400 hover:bg-[#fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
         <div
           class="flex h-12 w-12 shrink-0 items-center justify-center rounded-input bg-[#fff] text-brand-600 shadow-resting transition-colors duration-[var(--dur-fast)] group-hover:bg-brand-600 group-hover:text-[#fff] motion-reduce:transition-none">
           <v-icon size="24" :icon="feature.icon" aria-hidden="true" />

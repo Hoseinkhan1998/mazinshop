@@ -151,9 +151,9 @@ watch(() => products.value.length, reInitNav);
 
         <!-- Shared ProductCard Carousel -->
         <div v-else-if="hasDiscounted" class="select-none" dir="rtl">
-          <Swiper v-bind="discountedSwiperOptions" :modules="modules" @swiper="setDiscountedSwiper">
-            <SwiperSlide v-for="card in mappedCards" :key="card.key" class="!h-auto">
-              <div class="h-full py-1" @click.capture="onSlideClickCapture">
+          <Swiper v-bind="discountedSwiperOptions" :modules="modules" class="discounted-swiper" @swiper="setDiscountedSwiper">
+            <SwiperSlide v-for="card in mappedCards" :key="card.key">
+              <div class="flex h-full w-full flex-col" @click.capture="onSlideClickCapture">
                 <ProductCard :product="card.product" :low-stock-text="card.lowStockText" />
               </div>
             </SwiperSlide>
@@ -168,5 +168,15 @@ watch(() => products.value.length, reInitNav);
 img {
   -webkit-user-drag: none;
   user-drag: none;
+}
+
+:deep(.discounted-swiper) {
+  padding-block: 4px 12px;
+  padding-inline: 2px;
+}
+
+:deep(.discounted-swiper .swiper-slide) {
+  height: auto;
+  display: flex;
 }
 </style>

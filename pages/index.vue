@@ -222,16 +222,18 @@ onUnmounted(() => {
               </NuxtLink>
             </div>
 
-            <div class="mt-8 flex flex-wrap items-center gap-5 border-s-2 border-brand-400 ps-4">
-              <div v-if="totalProductsCount > 0">
-                <div class="text-xl font-black text-[#fff] tabular-nums sm:text-2xl">{{ formattedProductCount }}</div>
-                <div class="text-xs font-bold text-brand-100/90">تنوع کالا</div>
+            <div class="mt-8 flex flex-wrap items-end gap-x-6 gap-y-3 border-s-2 border-brand-400 ps-4">
+              <div v-if="totalProductsCount > 0" class="flex flex-col">
+                <span class="text-xl font-black leading-none text-[#fff] tabular-nums sm:text-2xl">{{ formattedProductCount }}</span>
+                <span class="mt-1.5 text-xs font-bold leading-5 text-brand-100/90">تنوع کالا</span>
               </div>
-              <div v-if="totalTypesCount > 0">
-                <div class="text-xl font-black text-[#fff] tabular-nums sm:text-2xl">{{ formattedTypesCount }}</div>
-                <div class="text-xs font-bold text-brand-100/90">دسته‌بندی فعال</div>
+              <div v-if="totalTypesCount > 0" class="flex flex-col">
+                <span class="text-xl font-black leading-none text-[#fff] tabular-nums sm:text-2xl">{{ formattedTypesCount }}</span>
+                <span class="mt-1.5 text-xs font-bold leading-5 text-brand-100/90">دسته‌بندی فعال</span>
               </div>
-              <div class="text-xs font-bold text-brand-100/90">ارسال ایمن به سراسر کشور</div>
+              <div class="text-xs font-bold leading-5 text-brand-100/90 sm:border-s sm:border-[#fff]/25 sm:ps-6">
+                ارسال ایمن به سراسر کشور
+              </div>
             </div>
           </div>
 

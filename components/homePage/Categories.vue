@@ -137,7 +137,7 @@ const categorySwiperOptions = {
         v-for="t in visibleTypes"
         :key="t.id"
         :to="`/products?type=${t.id}`"
-        class="group press-scale flex min-h-11 w-full flex-col overflow-hidden rounded-t-full rounded-b-[16px] border border-brand-200/70 bg-brand-50 p-2 pb-3 text-center shadow-resting transition-[transform,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-1 hover:border-brand-400 hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+        class="group flex min-h-11 w-full flex-col overflow-hidden rounded-t-full rounded-b-[16px] border border-brand-200/70 bg-brand-50 p-2 pb-3 text-center shadow-resting transition-colors duration-300 hover:border-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
         <div class="aspect-square w-full overflow-hidden rounded-t-full rounded-b-[10px] bg-brand-100/70">
           <UiSmartImage
             :src="(t as any).image_url ?? null"
@@ -174,7 +174,7 @@ const categorySwiperOptions = {
           <div class="py-1.5">
             <NuxtLink
               :to="`/products?type=${t.id}`"
-              class="group press-scale flex min-h-11 w-full flex-col overflow-hidden rounded-t-full rounded-b-[16px] border border-brand-200/70 bg-brand-50 p-2 pb-3 text-center shadow-resting transition-[transform,border-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-editorial)] hover:-translate-y-1 hover:border-brand-400 hover:shadow-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+              class="group flex min-h-11 w-full flex-col overflow-hidden rounded-t-full rounded-b-[16px] border border-brand-200/70 bg-brand-50 p-2 pb-3 text-center shadow-resting transition-colors duration-300 hover:border-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
               <div class="aspect-square w-full overflow-hidden rounded-t-full rounded-b-[10px] bg-brand-100/70">
                 <UiSmartImage
                   :src="(t as any).image_url ?? null"

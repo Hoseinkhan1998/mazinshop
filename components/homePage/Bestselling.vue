@@ -233,6 +233,11 @@ img {
   user-drag: none;
 }
 
+:deep(.bestSwiper) {
+  padding-block: 4px 12px;
+  padding-inline: 2px;
+}
+
 :deep(.bestSwiper .swiper-slide) {
   height: auto;
 }

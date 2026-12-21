@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Product card. The whole card is one link; keep interactive controls out of it.
-// Only the image inside animates on hover; the card shell stays completely stationary.
+// Only the image inside animates smoothly on hover; the card shell stays completely stationary.
 import { computed, ref } from "vue";
 import { getCardPrice, type CardVariant } from "~/utils/pricing";
 import { formatNumber } from "~/utils/format";
@@ -31,6 +31,7 @@ const props = withDefaults(
 const price = computed(() => getCardPrice(props.product.product_variants));
 const outOfStock = computed(() => price.value === null || price.value.outOfStock);
 const images = computed(() => props.product.image_urls ?? []);
+const hasMultipleImages = computed(() => images.value.length > 1);
 const failedPrimary = ref(false);
 const failedSecondary = ref(false);
 const primarySrc = computed(() => (failedPrimary.value || !images.value[0] ? FALLBACK_IMAGE : images.value[0]));
@@ -51,18 +52,21 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
           :loading="priority === 'high' ? 'eager' : 'lazy'"
           :fetchpriority="priority"
           decoding="async"
-          class="h-full w-full object-cover transition-[transform,opacity] duration-700 ease-in-out group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-          :class="{ 'group-hover:opacity-0': images.length > 1, 'grayscale opacity-[0.6]': outOfStock }"
+          class="card-img-primary h-full w-full object-cover"
+          :class="{
+            'card-img-primary--swap': hasMultipleImages,
+            'grayscale card-img--out': outOfStock,
+          }"
           @error="failedPrimary = true" />
         <img
-          v-if="images.length > 1"
+          v-if="hasMultipleImages"
           :src="secondarySrc"
           alt=""
           aria-hidden="true"
           loading="lazy"
           decoding="async"
-          class="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition-[transform,opacity] duration-500 ease-in-out group-hover:scale-110 group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-          :class="{ grayscale: outOfStock }"
+          class="card-img-secondary pointer-events-none absolute inset-0 h-full w-full object-cover"
+          :class="{ 'grayscale card-img--out': outOfStock }"
           @error="failedSecondary = true" />
 
         <span
@@ -81,7 +85,7 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
         <div class="pointer-events-none absolute inset-x-0 bottom-3 z-10 hidden justify-center sm:flex">
           <span
             aria-hidden="true"
-            class="inline-flex translate-y-2 items-center gap-1.5 rounded-full bg-[#fff]/92 px-3.5 py-1.5 text-xs font-bold text-brand-900 opacity-0 shadow-resting backdrop-blur-md transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-editorial)] group-hover:translate-y-0 group-hover:opacity-100 motion-reduce:hidden">
+            class="card-quick-peek inline-flex items-center gap-1.5 rounded-full bg-[#fff]/92 px-3.5 py-1.5 text-xs font-bold text-brand-900 shadow-resting backdrop-blur-md motion-reduce:hidden">
             مشاهده جزئیات
             <v-icon icon="mdi-arrow-left" size="14" />
           </span>
@@ -97,7 +101,7 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
       </p>
       <p v-if="categoryName" class="truncate text-xs leading-5 text-stone-500">{{ categoryName }}</p>
       <h3
-        class="line-clamp-2 min-h-[3.2rem] sm:min-h-[3.5rem] wrap-anywhere text-sm font-bold leading-7 text-stone-800 transition-colors duration-[var(--dur-fast)] group-hover:text-brand-700 motion-reduce:transition-none">
+        class="line-clamp-2 min-h-[3.2rem] sm:min-h-[3.5rem] wrap-anywhere text-sm font-bold leading-7 text-stone-800 transition-colors duration-200 group-hover:text-brand-700 motion-reduce:transition-none">
         {{ product.title }}
       </h3>
       <div class="mt-auto flex items-end justify-end border-t border-brand-100 pt-2.5">
@@ -111,3 +115,74 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
     </div>
   </NuxtLink>
 </template>
+
+<style scoped>
+.card-img-primary,
+.card-img-secondary {
+  transition:
+    transform 700ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 550ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1));
+  will-change: transform, opacity;
+}
+
+.card-img-primary {
+  opacity: 1;
+}
+
+.card-img-primary.card-img--out {
+  opacity: 0.6;
+}
+
+.card-img-secondary {
+  opacity: 0;
+}
+
+.group:hover .card-img-primary,
+.group:focus-visible .card-img-primary {
+  transform: scale(1.07);
+}
+
+.group:hover .card-img-primary--swap,
+.group:focus-visible .card-img-primary--swap {
+  opacity: 0;
+}
+
+.group:hover .card-img-secondary,
+.group:focus-visible .card-img-secondary {
+  opacity: 1;
+  transform: scale(1.07);
+}
+
+.group:hover .card-img-secondary.card-img--out,
+.group:focus-visible .card-img-secondary.card-img--out {
+  opacity: 0.6;
+}
+
+.card-quick-peek {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    transform 360ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 320ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.group:hover .card-quick-peek,
+.group:focus-visible .card-quick-peek {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-img-primary,
+  .card-img-secondary,
+  .card-quick-peek {
+    transition: none;
+  }
+  .group:hover .card-img-primary,
+  .group:focus-visible .card-img-primary,
+  .group:hover .card-img-secondary,
+  .group:focus-visible .card-img-secondary {
+    transform: none;
+  }
+}
+</style>

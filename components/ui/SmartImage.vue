@@ -94,15 +94,32 @@ function handleError() {
       :fetchpriority="isHighPriority ? 'high' : priority"
       :decoding="isHighPriority ? 'sync' : 'async'"
       :draggable="draggable"
-      class="h-full w-full object-cover"
-      :class="[
-        imgClass,
-        grayscale ? 'grayscale' : '',
-        isHighPriority
-          ? 'opacity-100'
-          : ['transition-opacity duration-300 ease-out motion-reduce:transition-none motion-reduce:opacity-100', loaded ? 'opacity-100' : 'opacity-0'],
-      ]"
+      class="smart-img h-full w-full object-cover"
+      :class="[imgClass, grayscale ? 'grayscale' : '', !isHighPriority && !loaded ? 'smart-img--loading' : 'smart-img--loaded']"
       @load="handleLoad"
       @error="handleError" />
   </div>
 </template>
+
+<style scoped>
+.smart-img {
+  transition:
+    opacity 400ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 700ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 700ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.smart-img--loading {
+  opacity: 0;
+}
+.smart-img--loaded {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .smart-img {
+    transition: none;
+  }
+  .smart-img--loading {
+    opacity: 1;
+  }
+}
+</style>
