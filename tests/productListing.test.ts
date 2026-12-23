@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { useListingResource } from "../composables/useListingResource";
 import {
-  changeListingCategory, emptyRefinements, listingQuery, listingStatsQuery, parseListingQuery, parsePrice,
-  setAttributeFilter, validatePriceRange,
+  changeListingCategory, clampSliderRange, computeSliderStep, emptyRefinements, listingQuery, listingStatsQuery,
+  parseListingQuery, parsePrice, resolvePriceBounds, setAttributeFilter, validatePriceRange,
 } from "../utils/productListing";
 
 describe("product listing URL", () => {
@@ -95,5 +95,35 @@ describe("listing resources", () => {
     await old;
     expect(resource.status.value).toBe("success");
     expect(resource.data.value).toBe("latest");
+  });
+});
+
+describe("price slider helpers", () => {
+  it("computes human-friendly steps based on range span", () => {
+    expect(computeSliderStep(100, 500)).toBe(1);
+    expect(computeSliderStep(1000, 50000)).toBe(1000);
+    expect(computeSliderStep(100000, 350000)).toBe(5000);
+    expect(computeSliderStep(100000, 1500000)).toBe(10000);
+    expect(computeSliderStep(0, 6000000)).toBe(50000);
+    expect(computeSliderStep(500, 500)).toBe(1);
+  });
+
+  it("clamps and orders slider range thumbs within bounds", () => {
+    expect(clampSliderRange(200, 800, 100, 1000)).toEqual([200, 800]);
+    expect(clampSliderRange(-50, 2000, 100, 1000)).toEqual([100, 1000]);
+    expect(clampSliderRange(900, 300, 100, 1000)).toEqual([300, 900]);
+    expect(clampSliderRange(Number.NaN, Number.NaN, 100, 1000)).toEqual([100, 1000]);
+  });
+
+  it("resolves price bounds from server stats or falls back to product prices", () => {
+    expect(resolvePriceBounds({ min: 150000, max: 950000 })).toEqual({ min: 150000, max: 950000, valid: true });
+    expect(resolvePriceBounds({ min: 500, max: 500 })).toEqual({ min: 0, max: 0, valid: false });
+    expect(
+      resolvePriceBounds(null, [
+        { product_variants: [{ price: 400000, discounted_price: 320000, discount_percent: 20, stock_quantity: 2 }] },
+        { product_variants: [{ price: 900000, discounted_price: null, discount_percent: 0, stock_quantity: 5 }] },
+      ]),
+    ).toEqual({ min: 320000, max: 900000, valid: true });
+    expect(resolvePriceBounds(null, [])).toEqual({ min: 0, max: 0, valid: false });
   });
 });

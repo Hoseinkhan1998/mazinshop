@@ -11,8 +11,8 @@ import { getStaggerDelayMs } from "~/utils/motion";
 import { matchesProductSearch } from "~/utils/productSearch";
 import { buildCanonicalUrl } from "~/utils/seo";
 import {
-  changeListingCategory, emptyRefinements, listingDraft, listingQuery, listingStatsQuery, parseListingQuery, setAttributeFilter,
-  supportsAttributes, validatePriceRange, type ListingDraft, type ListingRefinements,
+  changeListingCategory, emptyRefinements, listingDraft, listingQuery, listingStatsQuery, parseListingQuery, resolvePriceBounds, setAttributeFilter,
+  supportsAttributes, validatePriceRange, type ListingDraft, type ListingRefinements, type ListingSort,
 } from "~/utils/productListing";
 
 definePageMeta({ ownContainer: true });
@@ -85,8 +85,12 @@ const priceHint = computed(() => {
   }
   return `بازهٔ قیمت این نما از ${formatNumber(range.min)} تا ${formatToman(range.max)}`;
 });
+const priceBounds = computed(() => resolvePriceBounds(stats.value, products.value));
 const chips = computed(() => {
   const state = applied.value;
+  const discountedChip = state.discounted
+    ? [{ key: "discounted", label: "فقط تخفیف‌دار", remove: () => apply({ discounted: false }) }]
+    : [];
   const prices = (["minPrice", "maxPrice"] as const).flatMap(key => state[key] === undefined ? [] : [{
     key,
     label: `${key === "minPrice" ? "از" : "تا"} ${formatToman(state[key])}`,
@@ -97,9 +101,15 @@ const chips = computed(() => {
     label: `${name}، ${value}`,
     remove: () => apply({ filters: setAttributeFilter(applied.value.filters, name, value, false) }),
   })));
-  return [...prices, ...values];
+  return [...discountedChip, ...prices, ...values];
 });
+const activeRefinementCount = computed(() => chips.value.length + (applied.value.sort !== "newest" ? 1 : 0));
 const hasRefinements = computed(() => chips.value.length > 0 || applied.value.sort !== "newest");
+const desktopSortOptions: { value: ListingSort; label: string }[] = [
+  { value: "newest", label: "جدیدترین" },
+  { value: "priceAsc", label: "ارزان‌ترین" },
+  { value: "priceDesc", label: "گران‌ترین" },
+];
 const hasContext = computed(() => Boolean(applied.value.search || applied.value.discounted || applied.value.type));
 const summary = computed(() => {
   if (loading.value) return "در حال دریافت محصولات…";
@@ -116,6 +126,7 @@ const filterTrigger = ref<HTMLButtonElement>();
 const pageHeading = ref<HTMLElement>();
 const filterFields = computed(() => ({
   priceHint: priceHint.value,
+  priceBounds: priceBounds.value,
   statsFailed: statsStatus.value === "error",
   showAttributes: showAttributes.value,
   attributes: attributes.value,
@@ -131,7 +142,11 @@ function apply(refinements: Partial<ListingRefinements>) {
 function commitDraft(draft: ListingDraft) {
   const { error, minPrice, maxPrice } = validatePriceRange(draft.min, draft.max);
   if (error) return;
-  apply({ sort: draft.sort, filters: draft.filters, minPrice, maxPrice });
+  apply({ sort: draft.sort, filters: draft.filters, minPrice, maxPrice, discounted: draft.discounted });
+}
+
+function clearAllFilters() {
+  apply({ ...emptyRefinements(), discounted: false });
 }
 
 function openFilters() {
@@ -215,12 +230,29 @@ onBeforeUnmount(() => {
       </NuxtLink>
     </nav>
 
-    <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(14rem,16rem)_minmax(0,1fr)] lg:gap-6">
-      <aside class="listing-sidebar hidden self-start overflow-y-auto overscroll-contain rounded-card border border-brand-200 bg-brand-50 p-4 lg:sticky lg:block" aria-label="فیلترهای محصولات">
-        <h2 class="mb-4 text-base font-bold text-brand-900">فیلتر و مرتب‌سازی</h2>
+    <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(18rem,19.5rem)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[minmax(18.5rem,20rem)_minmax(0,1fr)]">
+      <aside class="listing-sidebar hidden self-start overflow-y-auto overscroll-contain rounded-[20px] border border-brand-200/80 bg-brand-50/90 p-5 shadow-resting lg:sticky lg:block" aria-label="فیلترهای محصولات">
+        <div class="mb-4 flex items-center justify-between gap-2 border-b border-brand-200/80 pb-3">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold text-brand-900">فیلتر و مرتب‌سازی</h2>
+            <span
+              v-if="activeRefinementCount > 0"
+              class="rounded-full bg-brand-200 px-2 py-0.5 text-xs font-bold text-brand-900 tabular-nums">
+              {{ formatNumber(activeRefinementCount) }}
+            </span>
+          </div>
+          <button
+            v-if="hasRefinements"
+            type="button"
+            class="min-h-11 rounded-control px-2 text-xs font-bold text-primary underline underline-offset-4 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-primary"
+            @click="clearAllFilters">
+            پاک‌سازی
+          </button>
+        </div>
         <ListingFilterFields
           v-model="desktopDraft"
           v-bind="filterFields"
+          hide-sort
           :price-error="desktopPrices.error"
           @commit="commitDraft"
           @retry-stats="loadStats(statsKey, true)"
@@ -229,22 +261,46 @@ onBeforeUnmount(() => {
 
       <section class="min-w-0" aria-labelledby="listed-products">
         <h2 id="listed-products" class="sr-only">محصولات نمایش داده شده</h2>
-        <div class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-2">
+        <div class="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
           <button ref="filterTrigger" type="button" class="listing-chip listing-trigger press-scale gap-2 border-brand-300 bg-brand-50 font-bold text-brand-900" aria-haspopup="dialog" :aria-expanded="filtersOpen" @click="openFilters">
             <v-icon icon="mdi-tune-variant" size="20" aria-hidden="true" />
             <span>فیلتر و مرتب‌سازی</span>
-            <span v-if="chips.length" class="text-xs tabular-nums">({{ formatNumber(chips.length) }})</span>
+            <span v-if="activeRefinementCount" class="rounded-full bg-brand-200 px-2 py-0.5 text-xs font-bold tabular-nums">{{ formatNumber(activeRefinementCount) }}</span>
           </button>
-          <p role="status" aria-live="polite" class="text-sm text-stone-700 tabular-nums">{{ summary }}</p>
+
+          <!-- Desktop quick Sort bar -->
+          <div class="hidden items-center gap-2 lg:flex" role="radiogroup" aria-label="مرتب‌سازی محصولات">
+            <span class="text-xs font-bold text-stone-600">مرتب‌سازی:</span>
+            <div class="flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 p-1">
+              <button
+                v-for="opt in desktopSortOptions"
+                :key="opt.value"
+                type="button"
+                role="radio"
+                :aria-checked="applied.sort === opt.value"
+                class="min-h-11 rounded-full px-3.5 text-xs font-bold cursor-pointer transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none"
+                :class="applied.sort === opt.value ? 'bg-brand-900 text-[#fff] shadow-resting' : 'text-stone-700 hover:text-brand-900'"
+                @click="apply({ sort: opt.value })">
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <p role="status" aria-live="polite" class="text-sm font-medium text-stone-700 tabular-nums">{{ summary }}</p>
         </div>
 
-        <div v-if="hasRefinements" class="mb-3 flex flex-wrap items-center gap-2" aria-label="فیلترهای اعمال‌شده">
+        <TransitionGroup
+          v-if="hasRefinements"
+          tag="div"
+          name="chip-fade"
+          class="mb-4 flex flex-wrap items-center gap-2"
+          aria-label="فیلترهای اعمال‌شده">
           <button v-for="chip in chips" :key="chip.key" type="button" :aria-label="'حذف فیلتر ' + chip.label" class="listing-chip press-scale gap-1 border-brand-300 bg-brand-50 text-brand-900" @click="chip.remove">
             <span class="wrap-anywhere">{{ chip.label }}</span>
             <v-icon icon="mdi-close" class="shrink-0" size="18" aria-hidden="true" />
           </button>
-          <button type="button" class="listing-chip press-scale border-transparent text-primary underline underline-offset-4" @click="apply(emptyRefinements())">پاک‌کردن فیلترها و مرتب‌سازی</button>
-        </div>
+          <button key="clear-all" type="button" class="listing-chip press-scale border-transparent text-primary underline underline-offset-4" @click="clearAllFilters">پاک‌کردن همه</button>
+        </TransitionGroup>
 
         <p v-if="noMatches && !loading" class="mb-3 rounded-input border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-stone-700">محصولی مطابق جست‌وجوی شما پیدا نشد. پیشنهادهای فروشگاه در ادامه نمایش داده شده‌اند.</p>
 
@@ -267,7 +323,7 @@ onBeforeUnmount(() => {
           </template>
         </div>
         <UiEmptyState v-else-if="listingStatus === 'error'" title="محصولات بارگذاری نشدند" description="لطفاً دوباره تلاش کنید." icon="mdi-alert-circle-outline" action-label="تلاش دوباره" @action="loadProducts(productsKey, true)" />
-        <UiEmptyState v-else-if="chips.length" title="محصولی با این فیلترها پیدا نشد" description="می‌توانید فیلترها را بردارید و همین نما را دوباره بررسی کنید." action-label="پاک‌کردن فیلترها" @action="apply(emptyRefinements())" />
+        <UiEmptyState v-else-if="chips.length" title="محصولی با این فیلترها پیدا نشد" description="می‌توانید فیلترها را بردارید و همین نما را دوباره بررسی کنید." action-label="پاک‌کردن فیلترها" @action="clearAllFilters" />
         <UiEmptyState v-else-if="hasContext" title="در این نما محصولی پیدا نشد" action-label="دیدن همهٔ محصولات" action-to="/products" />
         <UiEmptyState v-else title="هنوز محصولی برای نمایش وجود ندارد" action-label="به‌روزرسانی فهرست" @action="loadProducts(productsKey, true)" />
       </section>
@@ -286,7 +342,7 @@ onBeforeUnmount(() => {
         @retry-stats="loadStats(statsKey, true)"
         @retry-options="loadOptions(optionsKey, true)" />
       <template #actions>
-        <v-btn variant="text" height="44" class="me-auto" @click="modalDraft = listingDraft(emptyRefinements())">پاک‌کردن</v-btn>
+        <v-btn variant="text" height="44" class="me-auto" @click="modalDraft = listingDraft({ ...emptyRefinements(), discounted: false })">پاک‌کردن</v-btn>
         <v-btn variant="text" height="44" @click="filtersOpen = false">انصراف</v-btn>
         <v-btn color="primary" variant="flat" height="44" :disabled="Boolean(modalPrices.error)" @click="applyModal">اعمال</v-btn>
       </template>
@@ -317,6 +373,21 @@ onBeforeUnmount(() => {
 .listing-chip:focus-visible {
   outline: 2px solid var(--color-brand-600);
   outline-offset: -2px;
+}
+.chip-fade-enter-active,
+.chip-fade-leave-active {
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.chip-fade-enter-from,
+.chip-fade-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-fade-enter-active,
+  .chip-fade-leave-active {
+    transition: none;
+  }
 }
 .category-rail .listing-chip {
   max-width: min(18rem, 80vw);

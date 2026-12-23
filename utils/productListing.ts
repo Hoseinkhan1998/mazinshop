@@ -1,3 +1,5 @@
+import { getCardPrice, type CardVariant } from "./pricing";
+
 export type ListingSort = "newest" | "priceAsc" | "priceDesc";
 export type AttributeFilters = Record<string, string[]>;
 
@@ -6,6 +8,7 @@ export interface ListingRefinements {
   minPrice?: number;
   maxPrice?: number;
   filters: AttributeFilters;
+  discounted?: boolean;
 }
 
 export interface ListingState extends ListingRefinements {
@@ -19,13 +22,22 @@ export interface ListingDraft {
   min: string;
   max: string;
   filters: AttributeFilters;
+  discounted: boolean;
+}
+
+export interface PriceBounds {
+  min: number;
+  max: number;
+  valid: boolean;
 }
 
 export function listingDraft(state: ListingRefinements): ListingDraft {
   return {
-    sort: state.sort, filters: state.filters,
+    sort: state.sort,
+    filters: state.filters,
     min: state.minPrice === undefined ? "" : String(state.minPrice),
     max: state.maxPrice === undefined ? "" : String(state.maxPrice),
+    discounted: Boolean(state.discounted),
   };
 }
 
@@ -130,4 +142,66 @@ export function setAttributeFilter(filters: AttributeFilters, name: string, valu
   const next = { ...filters, [name]: checked ? [...new Set([...previous, value])] : previous.filter(option => option !== value) };
   if (!next[name].length) delete next[name];
   return next;
+}
+
+export function computeSliderStep(min: number, max: number): number {
+  const span = max - min;
+  if (!Number.isFinite(span) || span <= 0 || span < 1000) return 1;
+  if (span >= 5_000_000) return 50_000;
+  if (span >= 500_000) return 10_000;
+  if (span >= 100_000) return 5_000;
+  return 1_000;
+}
+
+export function clampSliderRange(
+  minVal: number,
+  maxVal: number,
+  boundMin: number,
+  boundMax: number,
+): [number, number] {
+  const lo = Number.isFinite(boundMin) ? boundMin : 0;
+  const hi = Number.isFinite(boundMax) ? Math.max(lo, boundMax) : lo;
+  const clamp = (n: number, fallback: number) =>
+    Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+  const a = clamp(minVal, lo);
+  const b = clamp(maxVal, hi);
+  return a <= b ? [a, b] : [b, a];
+}
+
+export function resolvePriceBounds(
+  stats: { min: number; max: number } | null | undefined,
+  products?: Array<{ product_variants?: CardVariant[] | null }> | null,
+): PriceBounds {
+  if (
+    stats &&
+    Number.isFinite(stats.min) &&
+    Number.isFinite(stats.max) &&
+    stats.min >= 0 &&
+    stats.max > stats.min
+  ) {
+    return {
+      min: Math.floor(stats.min),
+      max: Math.ceil(stats.max),
+      valid: true,
+    };
+  }
+
+  if (Array.isArray(products) && products.length > 0) {
+    const prices: number[] = [];
+    for (const product of products) {
+      const cardPrice = getCardPrice(product?.product_variants);
+      if (cardPrice && Number.isFinite(cardPrice.price) && cardPrice.price > 0) {
+        prices.push(cardPrice.price);
+      }
+    }
+    if (prices.length > 0) {
+      const min = Math.floor(Math.min(...prices));
+      const max = Math.ceil(Math.max(...prices));
+      if (min >= 0 && max > min) {
+        return { min, max, valid: true };
+      }
+    }
+  }
+
+  return { min: 0, max: 0, valid: false };
 }
