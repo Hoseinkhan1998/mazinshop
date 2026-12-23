@@ -18,6 +18,7 @@ import {
 
 definePageMeta({
   middleware: "authenticated",
+  ownContainer: true,
 });
 
 useHead({
@@ -74,6 +75,14 @@ setGlobalLoading(true);
 
 const selectedAddress = computed(() => addresses.value.find((a) => a.id === selectedAddressId.value) || null);
 const isBusy = computed(() => savingAddress.value || deletingAddress.value || settingDefaultId.value !== null);
+
+const proceedToPayment = () => {
+  if (!selectedAddressId.value || !cartStore.items?.length || isBusy.value) return;
+  void router.push({
+    path: "/checkout/payment",
+    query: { addressId: String(selectedAddressId.value) },
+  });
+};
 
 const getToken = async (): Promise<string> => {
   const {
@@ -501,10 +510,45 @@ const deleteAddress = async () => {
                 <UiPriceTag :price="cartStore.totalPrice" :show-percent="false" size="lg" />
               </div>
 
-              <InfoOrderNotice class="mt-2" />
+              <div class="hidden lg:block">
+                <v-btn
+                  color="primary"
+                  variant="flat"
+                  height="48"
+                  block
+                  class="font-bold"
+                  :disabled="!selectedAddressId || !cartStore.items.length || isBusy"
+                  @click="proceedToPayment">
+                  تأیید آدرس و ادامه به پرداخت
+                  <v-icon end size="20" aria-hidden="true">mdi-chevron-left</v-icon>
+                </v-btn>
+              </div>
             </div>
           </div>
         </aside>
+      </div>
+    </div>
+
+    <!-- Sticky Mobile/Tablet Bottom Checkout Bar -->
+    <div
+      v-if="firstLoadDone && cartStore.items && cartStore.items.length > 0"
+      data-testid="mobile-userinfo-checkout-bar"
+      class="mobile-userinfo-bar sticky bottom-0 z-(--z-bottom-bar) w-full border-t border-brand-200 bg-[#fff]/95 px-4 pt-3 backdrop-blur-md lg:hidden">
+      <div class="flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-stone-600">جمع کالاها</p>
+          <UiPriceTag :price="cartStore.totalPrice" :show-percent="false" size="sm" />
+        </div>
+
+        <v-btn
+          color="primary"
+          variant="flat"
+          height="44"
+          class="min-w-40 shrink-0 font-bold"
+          :disabled="!selectedAddressId || !cartStore.items.length || isBusy"
+          @click="proceedToPayment">
+          ادامه به پرداخت
+        </v-btn>
       </div>
     </div>
 
@@ -520,3 +564,9 @@ const deleteAddress = async () => {
       @confirm="deleteAddress" />
   </div>
 </template>
+
+<style scoped>
+.mobile-userinfo-bar {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+</style>

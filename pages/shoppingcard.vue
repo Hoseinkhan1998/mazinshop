@@ -266,7 +266,7 @@ const handleRemoveItem = async (variantId: number) => {
               </div>
 
               <!-- Desktop primary checkout button (below lg, the sticky bar owns the single CTA) -->
-              <div v-if="canCheckout" class="mt-6 hidden lg:block">
+              <div class="mt-6 hidden lg:block">
                 <v-btn
                   color="primary"
                   variant="flat"
@@ -280,9 +280,8 @@ const handleRemoveItem = async (variantId: number) => {
                   <v-icon end size="20" aria-hidden="true">mdi-chevron-left</v-icon>
                 </v-btn>
               </div>
-              <InfoOrderNotice v-else class="mt-5" />
 
-              <InfoTermsNotice v-if="canCheckout" class="mt-4" />
+              <InfoTermsNotice class="mt-4" />
 
               <NuxtLink
                 to="/returns"
@@ -308,7 +307,6 @@ const handleRemoveItem = async (variantId: number) => {
         </div>
 
         <v-btn
-          v-if="canCheckout"
           color="primary"
           variant="flat"
           height="44"
@@ -318,14 +316,6 @@ const handleRemoveItem = async (variantId: number) => {
           @click="handleProceedToCheckout">
           ادامه فرآیند خرید
         </v-btn>
-
-        <a
-          v-else
-          :href="`tel:${business.mobile}`"
-          class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-bold text-[#fff] shadow-resting hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-primary">
-          <v-icon icon="mdi-phone-outline" size="18" aria-hidden="true" />
-          تماس برای سفارش
-        </a>
       </div>
     </div>
 

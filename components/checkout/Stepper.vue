@@ -8,8 +8,8 @@ const props = defineProps<{
 
 const steps = computed(() => [
   { id: 1, label: "سبد خرید", to: "/shoppingcard", clickable: props.currentStep > 1 },
-  { id: 2, label: "اطلاعات ارسال", to: "/userInfo", clickable: props.currentStep === 3 },
-  { id: 3, label: "پرداخت (به‌زودی)", to: "", clickable: false },
+  { id: 2, label: "اطلاعات ارسال", to: "/userInfo", clickable: props.currentStep > 2 },
+  { id: 3, label: "پرداخت", to: "", clickable: false },
 ]);
 </script>
 

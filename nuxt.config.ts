@@ -42,6 +42,7 @@ export default defineNuxtConfig({
   routeRules: {
     "/userInfo": { ssr: false },
     "/information": { ssr: false },
+    "/checkout/**": { ssr: false },
     "/editproduct": { ssr: false },
     "/admin/**": { ssr: false },
     "/api/home/discounted": { headers: { "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300" } },
