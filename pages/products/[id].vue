@@ -549,7 +549,6 @@ async function fetchDetails() {
   }
 }
 
-const buyBoxRef = ref<HTMLElement | null>(null);
 const buyBoxInView = ref(false);
 let buyBoxObserver: IntersectionObserver | null = null;
 
