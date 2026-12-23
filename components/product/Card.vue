@@ -43,7 +43,7 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
 <template>
   <NuxtLink
     :to="`/products/${product.id}`"
-    class="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-brand-200/70 bg-[#fff] text-stone-800 shadow-resting transition-colors duration-300 hover:border-brand-400/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
+    class="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-brand-200/85 bg-[#fff] text-stone-800 shadow-resting transition-colors duration-300 hover:border-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
     <div class="p-2 pb-0">
       <figure class="relative overflow-hidden rounded-[14px] bg-brand-100/70" :class="aspectClass">
         <img
@@ -101,7 +101,7 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
       </p>
       <p v-if="categoryName" class="truncate text-xs leading-5 text-stone-500">{{ categoryName }}</p>
       <h3
-        class="line-clamp-2 min-h-[3.2rem] sm:min-h-[3.5rem] wrap-anywhere text-sm font-bold leading-7 text-stone-800 transition-colors duration-200 group-hover:text-brand-700 motion-reduce:transition-none">
+        class="line-clamp-2 min-h-[2.75rem] sm:min-h-[3.25rem] wrap-anywhere text-sm font-bold leading-6 text-stone-800 transition-colors duration-200 group-hover:text-brand-700 motion-reduce:transition-none">
         {{ product.title }}
       </h3>
       <div class="mt-auto flex items-end justify-end border-t border-brand-100 pt-2.5">

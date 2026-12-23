@@ -389,6 +389,15 @@ onBeforeUnmount(() => {
     transition: none;
   }
 }
+.category-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  mask-image: linear-gradient(to right, transparent, black 1.25rem, black 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 1.25rem, black 100%);
+}
+.category-rail::-webkit-scrollbar {
+  display: none;
+}
 .category-rail .listing-chip {
   max-width: min(18rem, 80vw);
   overflow-wrap: anywhere;

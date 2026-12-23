@@ -195,7 +195,7 @@ onUnmounted(() => {
       <!-- Content -->
       <div class="page-container relative z-10 w-full py-12 sm:py-16 lg:py-20">
         <div class="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          <div class="min-w-0 text-[#fff] lg:col-span-8">
+          <div class="min-w-0 pe-2 text-[#fff] sm:pe-0 lg:col-span-8">
             <span class="inline-flex items-center rounded-full border border-[#fff]/25 bg-brand-900/45 px-3.5 py-1 text-xs font-bold text-brand-100 backdrop-blur-sm">
               مجموعه منتخب دکوراسیون خانه
             </span>

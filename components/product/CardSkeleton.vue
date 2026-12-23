@@ -13,7 +13,7 @@ withDefaults(
 </script>
 
 <template>
-  <div class="flex h-full flex-col overflow-hidden rounded-[20px] border border-brand-200/70 bg-[#fff] shadow-resting" aria-hidden="true">
+  <div class="flex h-full flex-col overflow-hidden rounded-[18px] border border-brand-200/85 bg-[#fff] shadow-resting" aria-hidden="true">
     <div class="p-2 pb-0">
       <div
         class="animate-pulse rounded-[14px] bg-brand-100/80 motion-reduce:animate-none"
@@ -23,7 +23,7 @@ withDefaults(
       <div v-if="withCategory" class="flex h-5 items-center">
         <div class="h-3 w-1/3 animate-pulse rounded bg-brand-100/80 motion-reduce:animate-none"></div>
       </div>
-      <div class="flex min-h-[3.2rem] sm:min-h-[3.5rem] flex-col justify-center gap-3">
+      <div class="flex min-h-[2.75rem] sm:min-h-[3.25rem] flex-col justify-center gap-2.5">
         <div class="h-3.5 w-full animate-pulse rounded bg-brand-100/80 motion-reduce:animate-none"></div>
         <div class="h-3.5 w-2/3 animate-pulse rounded bg-brand-100/80 motion-reduce:animate-none"></div>
       </div>

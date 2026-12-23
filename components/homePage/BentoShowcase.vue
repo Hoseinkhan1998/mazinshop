@@ -24,7 +24,7 @@
           img-class="transition-transform duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
         <div
           aria-hidden="true"
-          class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/55 to-brand-900/15"></div>
+          class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/75 to-brand-900/35"></div>
 
         <div class="relative z-10 p-6 sm:p-8 lg:p-10">
           <span class="inline-flex items-center rounded-full border border-[#fff]/25 bg-brand-900/45 px-3 py-1 text-xs font-bold text-brand-100 backdrop-blur-sm">
@@ -56,7 +56,7 @@
           img-class="transition-transform duration-[var(--dur-slow)] ease-[var(--ease-editorial)] group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
         <div
           aria-hidden="true"
-          class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/55 to-brand-900/15"></div>
+          class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-900/75 to-brand-900/35"></div>
 
         <div class="relative z-10 p-5 sm:p-6">
           <span class="inline-flex items-center rounded-full border border-[#fff]/25 bg-brand-900/45 px-3 py-1 text-xs font-bold text-brand-100 backdrop-blur-sm">

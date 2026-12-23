@@ -17,6 +17,12 @@ const requestQueue = useRequestQueue();
 
 const showHeader = computed(() => route.path !== "/login" && route.path !== "/information");
 const showFooter = computed(() => route.path !== "/login");
+const showMobileBottomNav = computed(() => {
+  const p = route.path;
+  if (p === "/login" || p === "/shoppingcard" || p === "/userInfo" || p === "/checkout/payment") return false;
+  if (p.startsWith("/products/") && p !== "/products") return false;
+  return true;
+});
 
 const mounted = ref(false);
 const { isGlobalLoading: globalLoadingState } = useGlobalLoading();
@@ -87,7 +93,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative min-h-screen flex flex-col overflow-x-clip">
+  <div class="relative min-h-screen flex flex-col overflow-x-clip" :class="{ 'pb-16 md:pb-0': showMobileBottomNav }">
     <LayoutHeader v-if="showHeader" :category-status="categoryStatus" @retry-categories="loadCategories" />
 
     <main class="flex-1 flex flex-col">
@@ -103,6 +109,8 @@ onBeforeUnmount(() => {
     <LayoutToasts />
 
     <LayoutFooter v-if="showFooter" />
+
+    <LayoutMobileBottomNav v-if="showMobileBottomNav" />
 
     <ClientOnly>
       <LayoutScrollProgress />

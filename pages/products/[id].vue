@@ -37,6 +37,8 @@ const trustLinks = [
   ...(business.payment.cashOnDelivery ? [{ to: "/payment", icon: "mdi-cash", label: "امکان پرداخت در محل" }] : []),
 ];
 
+definePageMeta({ ownContainer: true });
+
 const route = useRoute();
 const router = useRouter();
 const productStore = useProductStore();
@@ -547,7 +549,38 @@ async function fetchDetails() {
   }
 }
 
-onMounted(() => fetchDetails());
+const buyBoxRef = ref<HTMLElement | null>(null);
+const buyBoxInView = ref(false);
+let buyBoxObserver: IntersectionObserver | null = null;
+
+onMounted(() => {
+  void fetchDetails();
+  if (import.meta.client && typeof IntersectionObserver !== "undefined") {
+    buyBoxObserver = new IntersectionObserver(
+      (entries) => {
+        buyBoxInView.value = entries.some((entry) => entry.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+  }
+});
+
+watch(
+  () => [loadState.value, buyBoxRef.value] as const,
+  ([state, el]) => {
+    if (!buyBoxObserver) return;
+    buyBoxObserver.disconnect();
+    if (state === "ok" && el) {
+      buyBoxObserver.observe(el);
+    }
+  },
+  { flush: "post" }
+);
+
+onBeforeUnmount(() => {
+  buyBoxObserver?.disconnect();
+  buyBoxObserver = null;
+});
 watch(productId, (nextId, prevId) => {
   if (nextId !== prevId) {
     viewPingedForId = null;
@@ -1197,13 +1230,13 @@ async function confirmDeleteComment() {
 
       <!-- Trust Badges -->
       <div class="mt-10 border-t border-brand-200/70 pt-8">
-        <div class="flex flex-wrap justify-center gap-6">
+        <div class="flex flex-wrap justify-center gap-1.5 sm:gap-4">
           <NuxtLink
             v-for="item in trustLinks"
             :key="item.label"
             :to="item.to"
-            class="flex min-h-11 w-36 flex-col items-center gap-2 rounded-card p-3 text-center text-stone-700 hover:bg-brand-50 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
-            <v-icon size="32" :icon="item.icon" class="text-brand-600" aria-hidden="true" />
+            class="flex min-h-11 w-36 flex-col items-center gap-1.5 rounded-card p-2.5 text-center text-stone-700 hover:bg-brand-50 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+            <v-icon size="28" :icon="item.icon" class="text-brand-600" aria-hidden="true" />
             <span class="text-xs font-bold leading-5">{{ item.label }}</span>
           </NuxtLink>
         </div>
@@ -1211,11 +1244,12 @@ async function confirmDeleteComment() {
     </div>
     </div>
 
-    <!-- Mobile Sticky Purchase Bar (stops cleanly above footer, zero overlap) -->
+    <!-- Mobile Sticky Purchase Bar (full-bleed edge-to-edge, hidden while main buy-box CTA is visible) -->
     <div
       v-if="loadState === 'ok' && product"
+      v-show="!buyBoxInView"
       data-testid="mobile-buy-bar"
-      class="mobile-buy-bar sticky bottom-0 z-(--z-bottom-bar) border-t border-brand-200 bg-[#fff]/95 px-4 pt-2.5 shadow-overlay backdrop-blur-sm md:hidden">
+      class="mobile-buy-bar sticky bottom-0 z-(--z-bottom-bar) w-full border-t border-brand-200 bg-[#fff]/95 px-4 pt-3 backdrop-blur-md md:hidden">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
             <UiPriceTag
