@@ -1,3 +1,4 @@
+import { formatNumber } from "./format";
 import { getCardPrice, type CardVariant } from "./pricing";
 
 export type ListingSort = "newest" | "priceAsc" | "priceDesc";
@@ -31,12 +32,23 @@ export interface PriceBounds {
   valid: boolean;
 }
 
+export function formatPriceInput(raw: string): string {
+  const asciiDigits = String(raw ?? "")
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[^\d]/g, "")
+    .slice(0, 12);
+  if (!asciiDigits) return "";
+  const amount = Number(asciiDigits);
+  return Number.isSafeInteger(amount) ? formatNumber(amount) : "";
+}
+
 export function listingDraft(state: ListingRefinements): ListingDraft {
   return {
     sort: state.sort,
     filters: state.filters,
-    min: state.minPrice === undefined ? "" : String(state.minPrice),
-    max: state.maxPrice === undefined ? "" : String(state.maxPrice),
+    min: state.minPrice === undefined ? "" : formatNumber(state.minPrice),
+    max: state.maxPrice === undefined ? "" : formatNumber(state.maxPrice),
     discounted: Boolean(state.discounted),
   };
 }

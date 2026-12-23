@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { useListingResource } from "../composables/useListingResource";
 import {
-  changeListingCategory, clampSliderRange, computeSliderStep, emptyRefinements, listingQuery, listingStatsQuery,
-  parseListingQuery, parsePrice, resolvePriceBounds, setAttributeFilter, validatePriceRange,
+  changeListingCategory, clampSliderRange, computeSliderStep, emptyRefinements, formatPriceInput, listingDraft,
+  listingQuery, listingStatsQuery, parseListingQuery, parsePrice, resolvePriceBounds, setAttributeFilter, validatePriceRange,
 } from "../utils/productListing";
 
 describe("product listing URL", () => {
@@ -125,5 +125,16 @@ describe("price slider helpers", () => {
       ]),
     ).toEqual({ min: 320000, max: 900000, valid: true });
     expect(resolvePriceBounds(null, [])).toEqual({ min: 0, max: 0, valid: false });
+  });
+
+  it("formats price inputs and listing drafts with Persian digits and thousand separators", () => {
+    expect(formatPriceInput("")).toBe("");
+    expect(formatPriceInput("150000")).toBe("۱۵۰٬۰۰۰");
+    expect(formatPriceInput("۱۵۰۰۰۰")).toBe("۱۵۰٬۰۰۰");
+    expect(formatPriceInput("abc12٬345")).toBe("۱۲٬۳۴۵");
+    expect(listingDraft({ sort: "newest", minPrice: 65000, maxPrice: 1420000, filters: {} })).toMatchObject({
+      min: "۶۵٬۰۰۰",
+      max: "۱٬۴۲۰٬۰۰۰",
+    });
   });
 });

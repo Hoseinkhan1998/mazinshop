@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
 import type { Attribute } from "~/stores/attributes";
 import { formatNumber, formatToman } from "~/utils/format";
 import {
   clampSliderRange,
   computeSliderStep,
+  formatPriceInput,
   parsePrice,
   setAttributeFilter,
   type ListingDraft,
@@ -94,10 +95,49 @@ function selectedOptionCount(attrName: string): number {
   return Object.hasOwn(props.modelValue.filters, attrName) ? props.modelValue.filters[attrName]?.length ?? 0 : 0;
 }
 
+let priceCommitTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearPriceCommitTimer() {
+  if (priceCommitTimer !== null) {
+    clearTimeout(priceCommitTimer);
+    priceCommitTimer = null;
+  }
+}
+
+onBeforeUnmount(() => {
+  clearPriceCommitTimer();
+});
+
 function update(patch: Partial<ListingDraft>, commit = false) {
+  if (commit) clearPriceCommitTimer();
   const value = { ...props.modelValue, ...patch };
   emit("update:modelValue", value);
   if (commit) emit("commit", value);
+}
+
+function onPriceInput(field: "min" | "max", event: Event) {
+  const input = event.target as HTMLInputElement;
+  const formatted = formatPriceInput(input.value);
+  if (input.value !== formatted) {
+    input.value = formatted;
+  }
+  const nextValue = { ...props.modelValue, [field]: formatted };
+  emit("update:modelValue", nextValue);
+
+  clearPriceCommitTimer();
+  priceCommitTimer = setTimeout(() => {
+    priceCommitTimer = null;
+    emit("commit", nextValue);
+  }, 450);
+}
+
+function onPriceCommitNow(field: "min" | "max", event: Event) {
+  const input = event.target as HTMLInputElement;
+  const formatted = formatPriceInput(input.value);
+  if (input.value !== formatted) {
+    input.value = formatted;
+  }
+  update({ [field]: formatted }, true);
 }
 
 function normalizeSliderBound(range: number[], commit: boolean) {
@@ -110,8 +150,8 @@ function normalizeSliderBound(range: number[], commit: boolean) {
   );
   update(
     {
-      min: lo <= props.priceBounds.min ? "" : String(lo),
-      max: hi >= props.priceBounds.max ? "" : String(hi),
+      min: lo <= props.priceBounds.min ? "" : formatNumber(lo),
+      max: hi >= props.priceBounds.max ? "" : formatNumber(hi),
     },
     commit
   );
@@ -204,9 +244,9 @@ function toggleAttribute(name: string, value: string, checked: boolean) {
             :aria-invalid="Boolean(priceError)"
             :aria-describedby="id + '-price-status'"
             class="listing-input mt-1 w-full min-w-0 px-2.5 text-end text-sm tabular-nums"
-            @input="update({ min: ($event.target as HTMLInputElement).value })"
-            @change="update({ min: ($event.target as HTMLInputElement).value }, true)"
-            @keydown.enter.prevent="$emit('commit', modelValue)" />
+            @input="onPriceInput('min', $event)"
+            @change="onPriceCommitNow('min', $event)"
+            @keydown.enter.prevent="onPriceCommitNow('min', $event)" />
         </label>
         <label class="min-w-0 text-xs font-bold text-stone-700">
           حداکثر قیمت
@@ -219,9 +259,9 @@ function toggleAttribute(name: string, value: string, checked: boolean) {
             :aria-invalid="Boolean(priceError)"
             :aria-describedby="id + '-price-status'"
             class="listing-input mt-1 w-full min-w-0 px-2.5 text-end text-sm tabular-nums"
-            @input="update({ max: ($event.target as HTMLInputElement).value })"
-            @change="update({ max: ($event.target as HTMLInputElement).value }, true)"
-            @keydown.enter.prevent="$emit('commit', modelValue)" />
+            @input="onPriceInput('max', $event)"
+            @change="onPriceCommitNow('max', $event)"
+            @keydown.enter.prevent="onPriceCommitNow('max', $event)" />
         </label>
       </div>
       <p :id="id + '-price-status'" class="mt-2 text-xs leading-body" :class="priceError ? 'text-error' : 'text-stone-600'" aria-live="polite">
