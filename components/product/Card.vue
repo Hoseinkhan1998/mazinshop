@@ -120,8 +120,8 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
 .card-img-primary,
 .card-img-secondary {
   transition:
-    transform 700ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
-    opacity 550ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1));
+    transform 1100ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 950ms ease-in-out;
   will-change: transform, opacity;
 }
 
@@ -162,8 +162,8 @@ const aspectClass = computed(() => (props.aspect === "portrait" ? "aspect-[4/5]"
   opacity: 0;
   transform: translate3d(0, 8px, 0);
   transition:
-    transform 360ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
-    opacity 320ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1));
+    transform 550ms var(--ease-editorial, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 450ms ease-in-out;
 }
 
 .group:hover .card-quick-peek,
